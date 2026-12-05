@@ -144,3 +144,43 @@ export async function ackStayAlarm(alarm: Pick<StayAlarm, "bookingId" | "kind" |
   if (error) return { error: error.message };
   return {};
 }
+
+export interface RefundAlarm {
+  /** When the current two hours began: the portal rings three times once for each. */
+  cycleAt: string;
+  claims: number;
+  totalAed: number;
+  /** "Tara AED 120.00, Jasko AED 45.00" */
+  owed: string | null;
+  /** The earliest date paid among the waiting claims, YYYY-MM-DD. */
+  oldest: string | null;
+}
+
+/**
+ * Refund claims waiting to be paid back (0080), for the people the refund
+ * alarm rings for (company_settings.refund_alarm_ids); null for everyone
+ * else, and when nothing waits. Marking the claims Refunded stops it.
+ */
+export async function getRefundAlarm(): Promise<RefundAlarm | null> {
+  // A background poll: it must never redirect (see getAirbnbBlockAlarms).
+  const profile = await getProfile();
+  if (!profile?.is_active) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("my_refund_alarm", {});
+  // The generated types leave function results untyped; this is its row.
+  const row = ((data ?? []) as unknown as {
+    cycle_at: string;
+    claims: number;
+    total_aed: number | string;
+    owed: string | null;
+    oldest: string | null;
+  }[])[0];
+  if (!row) return null;
+  return {
+    cycleAt: row.cycle_at,
+    claims: row.claims,
+    totalAed: Number(row.total_aed),
+    owed: row.owed,
+    oldest: row.oldest,
+  };
+}

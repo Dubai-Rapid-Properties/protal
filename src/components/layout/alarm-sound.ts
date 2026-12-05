@@ -61,3 +61,47 @@ export function useAlarmSound(active: boolean): { soundBlocked: boolean } {
 
   return { soundBlocked };
 }
+
+const BURST_GAP_MS = 4_000;
+
+/**
+ * Rings `times` times, a few seconds apart, once for each new `burstKey` -
+ * remembered across tabs and reloads, so the same burst does not ring twice.
+ * When the browser holds the sound back until the person clicks or types,
+ * the burst rings on that first click.
+ */
+export function useRingBurst(burstKey: string | null, times = 3, storageKey = "drp-ring-burst"): { soundBlocked: boolean } {
+  const [soundBlocked, setSoundBlocked] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!burstKey) return;
+    let rang = false;
+    const timers: number[] = [];
+    const play = () => {
+      if (rang || window.localStorage.getItem(storageKey) === burstKey) return;
+      const ctx = audio();
+      if (ctx.state !== "running") {
+        setSoundBlocked(true);
+        void ctx.resume().then(() => {
+          setSoundBlocked(false);
+          play();
+        });
+        return;
+      }
+      rang = true;
+      setSoundBlocked(false);
+      window.localStorage.setItem(storageKey, burstKey);
+      for (let i = 0; i < times; i++) timers.push(window.setTimeout(() => ring(ctx), i * BURST_GAP_MS));
+    };
+    play();
+    window.addEventListener("pointerdown", play);
+    window.addEventListener("keydown", play);
+    return () => {
+      window.removeEventListener("pointerdown", play);
+      window.removeEventListener("keydown", play);
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [burstKey, times, storageKey]);
+
+  return { soundBlocked };
+}
