@@ -9,7 +9,9 @@
  *   /api/cron/stay-alarms      every 2 minutes - check-out / check-in alarm
  *                              on phones, repeated until someone presses Done;
  *                              and the two-hourly "contact the owner" email
- *                              about new repairs and complaints (0065)
+ *                              about new repairs and complaints (0065);
+ *                              and the refund alarm, three rings every two
+ *                              hours while claims wait to be paid (0080)
  *
  *   npm run db:cron -- --url https://admin.dubairapidproperties.com
  *   npm run db:cron -- --status      # last runs and responses

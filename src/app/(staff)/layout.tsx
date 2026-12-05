@@ -2,12 +2,14 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { HistoryNav } from "@/components/layout/history-nav";
 import { AirbnbBlockAlarmBanner } from "@/components/layout/airbnb-block-alarm";
 import { StayAlarmBanner } from "@/components/layout/stay-alarm";
+import { RefundAlarmBanner } from "@/components/layout/refund-alarm";
 import { PortalUpdatedNotice } from "@/components/layout/portal-updated";
 import { NotificationSetup } from "@/components/layout/notification-setup";
 import { STAFF_NAV } from "@/components/layout/nav";
 import { requirePortalProfile } from "@/lib/auth/session";
 import { unreadNotificationCount } from "@/lib/notify/count";
 import { signOut } from "@/app/login/actions";
+import { createClient } from "@/lib/supabase/server";
 
 /**
  * Back-office shell, served on the admin host only. A non-staff session that
@@ -18,9 +20,11 @@ export default async function StaffLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [profile, unread] = await Promise.all([
+  const [profile, unread, hearsRefundAlarm] = await Promise.all([
     requirePortalProfile("admin"),
     unreadNotificationCount(),
+    // Jasko (company_settings.refund_alarm_ids, 0080)
+    createClient().then((supabase) => supabase.rpc("hears_refund_alarm")).then(({ data }) => data === true),
   ]);
 
   return (
@@ -42,6 +46,7 @@ export default async function StaffLayout({
         {(profile.role === "super_admin" || profile.role === "maintenance") && !profile.alarms_off && (
           <StayAlarmBanner />
         )}
+        {hearsRefundAlarm && <RefundAlarmBanner />}
         <div className="no-print">
           <NotificationSetup
             alarms={(profile.role === "super_admin" || profile.role === "maintenance") && !profile.alarms_off}

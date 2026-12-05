@@ -777,6 +777,7 @@ export type Database = {
           email_office_about_bookings: boolean;
           statement_approver_id: string | null;
           profit_viewer_ids: string[];
+          refund_alarm_ids: string[];
           statement_legal_name: string;
         };
         Insert: {
@@ -821,6 +822,7 @@ export type Database = {
           email_office_about_bookings?: boolean;
           statement_approver_id?: string | null;
           profit_viewer_ids?: string[];
+          refund_alarm_ids?: string[];
           statement_legal_name?: string;
         };
         Update: {
@@ -865,6 +867,7 @@ export type Database = {
           email_office_about_bookings?: boolean;
           statement_approver_id?: string | null;
           profit_viewer_ids?: string[];
+          refund_alarm_ids?: string[];
           statement_legal_name?: string;
         };
         Relationships: [];
@@ -5748,6 +5751,18 @@ export type Database = {
       };
       stay_alarm_pushes: {
         Args: Record<string, unknown>;
+        Returns: unknown;
+      };
+      refund_alarm_pushes: {
+        Args: { p_at?: string };
+        Returns: unknown;
+      };
+      hears_refund_alarm: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      my_refund_alarm: {
+        Args: { p_at?: string };
         Returns: unknown;
       };
       website_book_unit: {
