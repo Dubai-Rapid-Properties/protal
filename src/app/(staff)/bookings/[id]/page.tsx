@@ -16,6 +16,7 @@ import { BookingActions, DeleteBookingButton } from "./booking-actions";
 import { GuestDialog } from "./guest-dialog";
 import { KeptPayoutDialog } from "./kept-payout-dialog";
 import { MoveDialog } from "./move-dialog";
+import { SplitDialog } from "./split-dialog";
 import { PriceDialog } from "./price-dialog";
 import { readRatePeriods, nightsIn } from "@/lib/rate-periods";
 import { RequestsDialog } from "./requests-dialog";
@@ -73,7 +74,6 @@ export default async function BookingPage({
           .select("id, unit_number, property_name")
           .eq("is_active", true)
           .in("operating_mode", ["short_term", "both"])
-          .neq("id", b.unit_id)
           .order("property_name")
           .order("unit_number")
       : Promise.resolve({ data: null }),
@@ -209,6 +209,17 @@ export default async function BookingPage({
                 <MoveDialog
                   bookingId={b.id}
                   synced={Boolean(b.ical_uid)}
+                  units={(otherUnits ?? [])
+                    .filter((u) => u.id !== b.unit_id)
+                    .map((u) => ({ id: u.id!, label: `${u.property_name} · ${u.unit_number}` }))}
+                />
+              )}
+              {movable && (b.nights ?? 0) > 1 && (
+                <SplitDialog
+                  bookingId={b.id}
+                  synced={Boolean(b.ical_uid)}
+                  stay={{ checkIn: b.check_in, checkOut: b.check_out }}
+                  currentUnitId={b.unit_id}
                   units={(otherUnits ?? []).map((u) => ({ id: u.id!, label: `${u.property_name} · ${u.unit_number}` }))}
                 />
               )}
