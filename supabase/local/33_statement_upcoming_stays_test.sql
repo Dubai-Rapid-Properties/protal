@@ -18,6 +18,7 @@ declare
   v_owner uuid;
   v_b uuid;
   v_stmt uuid;
+  v_in date;
 begin
   insert into units (property_id, unit_number, reference_code, kind, bedrooms, bathrooms,
                      size_sqft, furnishing, operating_mode, base_nightly_rate_aed, max_guests)
@@ -32,9 +33,12 @@ begin
   insert into management_agreements (unit_id, owner_id, service_mode, start_date, end_date, commission_pct, fee_vat_applicable)
   values (v_unit, v_owner, 'short_term', '2026-01-01', current_date + 700, 20, false);
 
-  -- A stay still to come, well inside one statement period.
+  -- A stay still to come, well inside one statement period, in one part:
+  -- two nights from the 15th would be split at the 16th (0059), so it then
+  -- starts on the 16th.
+  v_in := v_today + 3 + (extract(day from v_today + 3) = 15)::int;
   insert into bookings (unit_id, channel, status, check_in, check_out, adults, payout_expected_aed)
-  values (v_unit, 'direct', 'confirmed', v_today + 3, v_today + 5, 2, 1000) returning id into v_b;
+  values (v_unit, 'direct', 'confirmed', v_in, v_in + 2, 2, 1000) returning id into v_b;
 
   -- TEST 330 - the regular run (up to today) posts nothing for it.
   perform post_completed_bookings();

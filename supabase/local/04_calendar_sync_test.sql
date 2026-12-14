@@ -235,6 +235,10 @@ declare
 begin
   insert into availability_blocks (unit_id, start_date, end_date, reason)
   values (pg_temp.unit('2807'), current_date + 150, current_date + 155, 'owner_stay');
+  -- A maintenance block of its own, still to come whatever today is (03's
+  -- fixture has fixed dates that pass).
+  insert into availability_blocks (unit_id, start_date, end_date, reason)
+  values (pg_temp.unit('2807'), current_date + 160, current_date + 163, 'maintenance');
 
   select string_agg(distinct kind, ',' order by kind) into kinds from ical_export_events(v_token);
   select count(*) into airbnb
@@ -242,7 +246,6 @@ begin
     join bookings b on 'booking-' || b.id::text = x.uid
    where b.channel = 'airbnb';
 
-  -- The maintenance block comes from 03's fixtures.
   if kinds is distinct from 'booking,maintenance,owner_stay' or airbnb <> 0 then
     raise exception 'TEST 31 FAILED: kinds=% airbnb=%', kinds, airbnb;
   end if;
