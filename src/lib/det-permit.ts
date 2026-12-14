@@ -33,13 +33,30 @@ function iso(y: number, m: number, d: number): string | undefined {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-/** Every date in the text, in order, as yyyy-mm-dd. Numeric dates are read day first, as in the UAE. */
-export function datesIn(text: string): string[] {
+export type DateOrder = "dmy" | "mdy";
+
+/**
+ * Which way round the document writes numeric dates. DET's permit PDF writes
+ * them month first (12/26/2026); most UAE documents day first. A part above
+ * 12 settles it; with nothing to go on, day first.
+ */
+export function dateOrderOf(text: string): DateOrder {
+  let mdy = false;
+  let dmy = false;
+  for (const m of text.matchAll(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/g)) {
+    if (+m[2] > 12) mdy = true;
+    if (+m[1] > 12) dmy = true;
+  }
+  return mdy && !dmy ? "mdy" : "dmy";
+}
+
+/** Every date in the text, in order, as yyyy-mm-dd. Numeric dates are read day first unless told otherwise. */
+export function datesIn(text: string, order: DateOrder = "dmy"): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(DATE)) {
     let value: string | undefined;
     if (m[1]) value = iso(+m[1], +m[2], +m[3]);
-    else if (m[4]) value = iso(+m[6], +m[5], +m[4]);
+    else if (m[4]) value = order === "mdy" ? iso(+m[6], +m[4], +m[5]) : iso(+m[6], +m[5], +m[4]);
     else if (m[7]) {
       const month = MONTHS[m[8].slice(0, 4).toLowerCase()] ?? MONTHS[m[8].slice(0, 3).toLowerCase()];
       if (month) value = iso(+m[9], month, +m[7]);
@@ -59,9 +76,28 @@ function after(text: string, label: RegExp, reach = 80): string | undefined {
   return text.slice(m.index + m[0].length, m.index + m[0].length + reach);
 }
 
-function firstDateAfter(text: string, label: RegExp): string | undefined {
-  const near = after(text, label);
-  return near ? datesIn(near)[0] : undefined;
+/** The non-blank line after the one holding `index`. */
+function nextLine(text: string, index: number): string {
+  const rest = text.slice(text.indexOf("\n", index) + 1 || text.length).split("\n");
+  return rest.find((l) => l.trim()) ?? "";
+}
+
+/**
+ * The date that belongs to a label. Either on the label's own line
+ * ("Issue Date: 27/12/2026"), or - as in DET's permit, where labels sit side
+ * by side with their values on the line below - in the same column of the
+ * next line ("Lease Start Date  Lease Expiry Date" / "12/26/2026 12/26/2027").
+ */
+function dateFor(text: string, label: RegExp, order: DateOrder): string | undefined {
+  const m = label.exec(text);
+  if (!m) return undefined;
+  const lineStart = text.lastIndexOf("\n", m.index) + 1;
+  const lineEnd = text.indexOf("\n", m.index) === -1 ? text.length : text.indexOf("\n", m.index);
+  const own = datesIn(text.slice(m.index + m[0].length, lineEnd), order);
+  if (own.length) return own[0];
+  const column = (text.slice(lineStart, m.index).match(/\bdate\b/gi) ?? []).length;
+  const below = datesIn(nextLine(text, m.index), order);
+  return below[column] ?? below[0];
 }
 
 /** A reference token: letters and digits, with - / . inside. */
@@ -77,12 +113,13 @@ function tokenAfter(text: string, label: RegExp, reach = 60): string | undefined
 
 /** The rest of the line after `label`, trimmed of separators. */
 function lineAfter(text: string, label: RegExp): string | undefined {
-  const near = after(text, label, 120);
-  if (!near) return undefined;
-  const line = near.split("\n")[0].replace(/^[\s:.\-–]+/, "").trim();
-  // Arabic beside the English is dropped; what is left must read as a name.
-  const latin = line.replace(/[؀-ۿ]+/g, " ").replace(/\s{2,}/g, " ").trim();
-  return latin.length >= 3 && /[A-Za-z]/.test(latin) ? latin.slice(0, 120) : undefined;
+  const m = label.exec(text);
+  if (!m) return undefined;
+  const rest = text.slice(m.index + m[0].length).split("\n");
+  // The value is on the label's line, or (DET's layout) alone on the next.
+  let line = rest[0].replace(/^[\s:.\-–]+/, "").trim();
+  if (!line) line = (rest.slice(1).find((l) => l.trim()) ?? "").trim();
+  return line.length >= 3 && /[A-Za-z]/.test(line) ? line.slice(0, 120) : undefined;
 }
 
 /** DET permit numbers on listings: area, building, code, e.g. MAR-ZUM-KYUPC. */
@@ -92,7 +129,16 @@ const CLASSES = ["Standard", "Deluxe", "Premium", "Golden", "Silver", "Bronze", 
 
 export function parsePermitText(raw: string): PermitFields {
   // pdf.js gives runs of spaces and odd line breaks; keep lines, tidy the rest.
-  const text = raw.replace(/\r/g, "").replace(/[ \t ]+/g, " ");
+  // The Arabic beside each English label (and the odd glyphs a PDF font turns
+  // it into) is dropped: the English labels and values are what is read.
+  const text = raw
+    .replace(/\r/g, "")
+    .replace(/[^\x00-\x7FÀ-ɏ\n]+/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .split("\n")
+    .map((l) => l.trim())
+    .join("\n");
+  const order = dateOrderOf(text);
   const fields: PermitFields = {};
 
   fields.permitNumber =
@@ -100,17 +146,25 @@ export function parsePermitText(raw: string): PermitFields {
     tokenAfter(text, /(?:licen[cs]e|registration)\s*(?:no|number)\.?\s*(?=[:\s]*[A-Z]{2,5}-)/i) ??
     PERMIT_SHAPE.exec(text)?.[1];
 
-  fields.issuedOn = firstDateAfter(
-    text,
-    /(?:issue(?:d)?\s*(?:date|on)|date\s*of\s*issue|start\s*date|valid\s*from|effective\s*(?:date|from)|from\s*date)/i
-  );
-  fields.expiresOn = firstDateAfter(
-    text,
-    /(?:expir(?:y|es|ation)\s*(?:date|on)?|date\s*of\s*expiry|end\s*date|valid\s*(?:until|till|to|up\s*to)|to\s*date)/i
-  );
+  // DET's permit calls its validity the "lease" of the unit. Checked first, so
+  // the operator licence's expiry on the same permit is not taken for it.
+  fields.issuedOn =
+    dateFor(text, /(?:lease|permit)\s*start\s*date/i, order) ??
+    dateFor(
+      text,
+      /(?:issue(?:d)?\s*(?:date|on)|date\s*of\s*issue|start\s*date|valid\s*from|effective\s*(?:date|from)|from\s*date)/i,
+      order
+    );
+  fields.expiresOn =
+    dateFor(text, /(?:lease|permit)\s*(?:expiry|end)\s*date/i, order) ??
+    dateFor(
+      text,
+      /(?<!licen[cs]e\s{0,3})(?:expir(?:y|es|ation)\s*(?:date|on)?|date\s*of\s*expiry|end\s*date|valid\s*(?:until|till|to|up\s*to)|to\s*date)/i,
+      order
+    );
   // Labels not found: the earliest and latest dates are the validity.
   if (!fields.issuedOn || !fields.expiresOn) {
-    const all = [...new Set(datesIn(text))].sort();
+    const all = [...new Set(datesIn(text, order))].sort();
     if (all.length >= 2) {
       fields.issuedOn ??= all[0];
       fields.expiresOn ??= all[all.length - 1];
