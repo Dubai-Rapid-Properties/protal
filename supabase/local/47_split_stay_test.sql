@@ -98,6 +98,31 @@ begin
   end if;
   raise notice 'TEST 473 PASS  the booked unit''s calendar skips it and each unit holds its part';
 
+  -- TEST 474 - a part over another stay names that stay.
+  declare
+    v_other uuid;
+    v_msg text;
+  begin
+    insert into bookings (unit_id, channel, status, check_in, check_out, adults, external_booking_id)
+    values (v_u1, 'direct', 'confirmed', '2028-02-03', '2028-02-06', 1, null) returning id into v_other;
+    insert into bookings (unit_id, channel, status, check_in, check_out, adults)
+    values (v_u2, 'direct', 'confirmed', '2028-02-01', '2028-02-08', 1) returning id into v_b;
+    begin
+      perform pg_temp.split_as(v_b, jsonb_build_array(
+        jsonb_build_object('unit_id', v_u3, 'check_in', '2028-02-01', 'check_out', '2028-02-04'),
+        jsonb_build_object('unit_id', v_u1, 'check_in', '2028-02-04', 'check_out', '2028-02-08')));
+      v_msg := null;
+    exception when check_violation then
+      v_msg := sqlerrm;
+    end;
+    if v_msg is null or v_msg not like '%Already booked: % 2821 is booked 03 Feb - 06 Feb 2028 by '
+         || (select booking_number from bookings where id = v_other) || '%' then
+      raise exception 'TEST 474 FAILED: %', v_msg;
+    end if;
+    raise notice 'TEST 474 PASS  a clash names the stay in the way';
+    v_ids := v_ids || v_other || v_b;
+  end;
+
   delete from housekeeping_tasks where booking_id = any (v_ids);
   delete from channel_stay_links where unit_id = v_booked;
   delete from bookings where id = any (v_ids);

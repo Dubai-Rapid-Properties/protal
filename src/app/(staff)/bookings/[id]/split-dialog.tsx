@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
 import { Plus, Split, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,8 +24,7 @@ const nights = (from: string, to: string) =>
 const addDays = (iso: string, days: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 
-function Submit({ disabled }: { disabled: boolean }) {
-  const { pending } = useFormStatus();
+function Submit({ disabled, pending }: { disabled: boolean; pending: boolean }) {
   return (
     <Button type="submit" disabled={pending || disabled}>
       {pending ? "Splitting…" : "Split stay"}
@@ -57,7 +55,17 @@ export function SplitDialog({
 }) {
   const [open, setOpen] = React.useState(false);
   const submit = React.useMemo(() => splitBooking.bind(null, bookingId), [bookingId]);
-  const [state, action] = useActionState<ActionState, FormData>(submit, {});
+  const [state, action, saving] = useActionState<ActionState, FormData>(submit, {});
+  const [, startSaving] = React.useTransition();
+  /**
+   * Sent by hand: a form action resets the form afterwards, and after a refusal the
+   * choices would look cleared while they are still set.
+   */
+  const send = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startSaving(() => action(data));
+  };
   // Each part: its unit and the day the guest leaves it. The last leaves on the check-out day.
   const start = () => [
     { unitId: currentUnitId, leaves: "" },
@@ -103,7 +111,7 @@ export function SplitDialog({
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-        <form action={action}>
+        <form onSubmit={send}>
           <DialogHeader>
             <DialogTitle>Split over several units</DialogTitle>
             <DialogDescription>
@@ -200,7 +208,7 @@ export function SplitDialog({
             {problem && <p className="text-xs text-[var(--muted-foreground)]">{problem}</p>}
           </div>
           <DialogFooter>
-            <Submit disabled={!!problem} />
+            <Submit disabled={!!problem} pending={saving} />
           </DialogFooter>
         </form>
       </DialogContent>

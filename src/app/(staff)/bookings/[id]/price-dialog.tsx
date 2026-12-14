@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
 import { Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,8 +20,7 @@ import { formatDate } from "@/lib/dates";
 import { lastNight, nightsIn, summariseRates, type RatePeriod } from "@/lib/rate-periods";
 import { updateBookingPrice, type ActionState } from "../actions";
 
-function Submit() {
-  const { pending } = useFormStatus();
+function Submit({ pending }: { pending: boolean }) {
   return (
     <Button type="submit" disabled={pending}>
       {pending ? "Saving…" : "Save price"}
@@ -67,7 +65,17 @@ export function PriceDialog({
   // Airbnb's reservation panel shows only the total, so that is the quick way in.
   const [payoutOnly, setPayoutOnly] = React.useState(isAirbnb && current.accommodation === 0);
   const submit = React.useMemo(() => updateBookingPrice.bind(null, bookingId), [bookingId]);
-  const [state, action] = useActionState<ActionState, FormData>(submit, {});
+  const [state, action, saving] = useActionState<ActionState, FormData>(submit, {});
+  const [, startSaving] = React.useTransition();
+  /**
+   * Sent by hand: a form action resets the form afterwards, and after a refusal the
+   * choices would look cleared while they are still set.
+   */
+  const send = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startSaving(() => action(data));
+  };
   const [v, setV] = React.useState({
     accommodation: str(current.accommodation),
     cleaning: str(current.cleaning),
@@ -112,7 +120,7 @@ export function PriceDialog({
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <form action={action}>
+        <form onSubmit={send}>
           <DialogHeader>
             <DialogTitle>{priced ? "Edit price" : "Enter price"}</DialogTitle>
             <DialogDescription>
@@ -338,7 +346,7 @@ export function PriceDialog({
           )}
 
           <DialogFooter>
-            <Submit />
+            <Submit pending={saving} />
           </DialogFooter>
         </form>
       </DialogContent>
