@@ -12,6 +12,7 @@ import { flushEmailsSoon } from "@/lib/notify/flush";
 import { tellWebsite } from "@/lib/website-bookings";
 import { earningsToBookingAmounts, parseAirbnbEarnings } from "@/lib/airbnb/earnings-csv";
 import { explain } from "./explain";
+import { ratePeriodsError, readRatePeriods, type RatePeriod } from "@/lib/rate-periods";
 
 export type ActionState = { error?: string; success?: string };
 /** A permit saved: its id, so the permit's PDF can be filed against it. */
@@ -674,6 +675,24 @@ export async function updateBookingPrice(
     guestId = guest.id;
   }
 
+  // Rates by date (long stays): sent with the full breakdown only.
+  let ratePeriods: RatePeriod[] | undefined;
+  const sentRates = formData.get("ratePeriods");
+  if (!payoutOnly && typeof sentRates === "string") {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(sentRates || "[]");
+    } catch {
+      return { error: "Check the rates by date and try again." };
+    }
+    ratePeriods = readRatePeriods(raw);
+    if (Array.isArray(raw) && ratePeriods.length !== raw.length) {
+      return { error: "Enter the first night, last night and rate of each rate by date." };
+    }
+    const problem = ratePeriodsError(ratePeriods, booking.check_in, booking.check_out);
+    if (problem) return { error: problem };
+  }
+
   let amounts;
   if ("payout" in input) {
     amounts = { payout_expected_aed: round2(input.payout) };
@@ -689,6 +708,7 @@ export async function updateBookingPrice(
       channel_commission_aed: input.channelCommission,
       gross_total_aed: gross,
       payout_expected_aed: round2(gross - input.channelCommission - input.tourismDirham),
+      ...(ratePeriods ? { rate_periods: ratePeriods.length ? ratePeriods : null } : {}),
     };
   }
   const { data: changed, error } = await supabase

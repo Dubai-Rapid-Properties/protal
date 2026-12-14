@@ -17,6 +17,7 @@ import { GuestDialog } from "./guest-dialog";
 import { KeptPayoutDialog } from "./kept-payout-dialog";
 import { MoveDialog } from "./move-dialog";
 import { PriceDialog } from "./price-dialog";
+import { readRatePeriods, nightsIn } from "@/lib/rate-periods";
 import { RequestsDialog } from "./requests-dialog";
 import { StayDialog } from "./stay-dialog";
 import { TimesDialog } from "./times-dialog";
@@ -313,6 +314,8 @@ export default async function BookingPage({
                     commission: Number(b.channel_commission_aed),
                     payout: Number(b.payout_expected_aed),
                   }}
+                  stay={{ checkIn: b.check_in, checkOut: b.check_out, nights: b.nights ?? 0 }}
+                  ratePeriods={readRatePeriods(b.rate_periods)}
                 />
               )}
             </CardHeader>
@@ -337,6 +340,26 @@ export default async function BookingPage({
                 </Field>
                 <Field label="Damage deposit"><Money amount={b.damage_deposit_aed} /></Field>
               </FieldGrid>
+              {readRatePeriods(b.rate_periods).length > 0 && (
+                <div className="mt-4 space-y-1 border-t border-[var(--border)] pt-3 text-sm">
+                  <div className="text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+                    Rates by date
+                  </div>
+                  {readRatePeriods(b.rate_periods).map((p) => (
+                    <div key={p.from} className="flex justify-between gap-4">
+                      <span>
+                        {formatDate(p.from)} – {formatDate(p.to)} · {nightsIn(p)} nights
+                      </span>
+                      <span className="tabular">
+                        <Money amount={p.rate} /> a night
+                      </span>
+                    </div>
+                  ))}
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    The other nights share the rest of the accommodation total. Statements count each night at its rate.
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

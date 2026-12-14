@@ -268,6 +268,7 @@ export type Database = {
           special_requests: string | null;
           special_requests_done_at: string | null;
           special_requests_done_by: string | null;
+          rate_periods: Json | null;
         };
         Insert: {
           id?: string;
@@ -324,6 +325,7 @@ export type Database = {
           special_requests?: string | null;
           special_requests_done_at?: string | null;
           special_requests_done_by?: string | null;
+          rate_periods?: Json | null;
         };
         Update: {
           id?: string;
@@ -380,6 +382,7 @@ export type Database = {
           special_requests?: string | null;
           special_requests_done_at?: string | null;
           special_requests_done_by?: string | null;
+          rate_periods?: Json | null;
         };
         Relationships: [
           {
