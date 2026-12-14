@@ -251,3 +251,35 @@ export function earningsToBookingAmounts(e: AirbnbEarnings, nights: number) {
     payout_expected_aed: e.amount,
   };
 }
+
+type BookingAmounts = ReturnType<typeof earningsToBookingAmounts>;
+
+/**
+ * One reservation's amounts for a stay split over several units (0084): each
+ * part gets its share by nights, and the last part takes the rounding so the
+ * parts add up to the reservation.
+ */
+export function splitEarningsAmounts(e: AirbnbEarnings, partNights: number[]): BookingAmounts[] {
+  const total = partNights.reduce((a, n) => a + n, 0);
+  const whole = earningsToBookingAmounts(e, total);
+  const keys = [
+    "accommodation_aed",
+    "cleaning_fee_aed",
+    "extra_fees_aed",
+    "tourism_dirham_aed",
+    "channel_commission_aed",
+    "gross_total_aed",
+    "payout_expected_aed",
+  ] as const;
+  const given = Object.fromEntries(keys.map((k) => [k, 0])) as Record<(typeof keys)[number], number>;
+  return partNights.map((nights, i) => {
+    const last = i === partNights.length - 1;
+    const part = { ...whole, nightly_rate_aed: whole.nightly_rate_aed };
+    for (const k of keys) {
+      const value = last ? round2(whole[k] - given[k]) : round2((whole[k] * nights) / (total || 1));
+      given[k] = round2(given[k] + value);
+      part[k] = value;
+    }
+    return part;
+  });
+}

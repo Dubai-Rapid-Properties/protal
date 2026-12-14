@@ -10,7 +10,7 @@ import { dubaiToday, nightsBetween } from "@/lib/calendar";
 import { quoteStay } from "@/lib/pricing";
 import { flushEmailsSoon } from "@/lib/notify/flush";
 import { tellWebsite } from "@/lib/website-bookings";
-import { earningsToBookingAmounts, parseAirbnbEarnings } from "@/lib/airbnb/earnings-csv";
+import { earningsToBookingAmounts, parseAirbnbEarnings, splitEarningsAmounts } from "@/lib/airbnb/earnings-csv";
 import { explain } from "./explain";
 import { ratePeriodsError, readRatePeriods, type RatePeriod } from "@/lib/rate-periods";
 
@@ -818,6 +818,12 @@ export async function importAirbnbEarnings(
 
   const today = dubaiToday();
   const byCode = new Map((bookings ?? []).map((b) => [b.external_booking_id!.toUpperCase(), b]));
+  // A stay split over several units (0084) is several bookings under one code.
+  const partsByCode = new Map<string, NonNullable<typeof bookings>>();
+  for (const b of bookings ?? []) {
+    const code = b.external_booking_id!.toUpperCase();
+    partsByCode.set(code, [...(partsByCode.get(code) ?? []), b]);
+  }
   // Stays the portal has never seen, with dates: added below rather than reported.
   const toAdd = reservations.filter((r) => !byCode.has(r.code) && r.checkIn && r.checkOut);
   const toAddCodes = new Set(toAdd.map((r) => r.code));
@@ -847,15 +853,21 @@ export async function importAirbnbEarnings(
       guestId = guest?.id ?? null;
     }
 
-    const { data: changed } = await supabase
-      .from("bookings")
-      .update({
-        guest_id: guestId,
-        ...earningsToBookingAmounts(r, nightsBetween(booking.check_in, booking.check_out)),
-      })
-      .eq("id", booking.id)
-      .select("id");
-    if (changed?.length) updated++;
+    const parts = [...(partsByCode.get(r.code) ?? [booking])].sort((a, b) => a.check_in.localeCompare(b.check_in));
+    const amounts =
+      parts.length > 1
+        ? splitEarningsAmounts(r, parts.map((p) => nightsBetween(p.check_in, p.check_out)))
+        : [earningsToBookingAmounts(r, nightsBetween(booking.check_in, booking.check_out))];
+    let changedAny = false;
+    for (const [i, part] of parts.entries()) {
+      const { data: changed } = await supabase
+        .from("bookings")
+        .update({ guest_id: part.guest_id ?? guestId, ...amounts[i] })
+        .eq("id", part.id)
+        .select("id");
+      if (changed?.length) changedAny = true;
+    }
+    if (changedAny) updated++;
   }
 
   // ---- stays the portal does not have
@@ -1166,6 +1178,59 @@ export async function updateBookingStay(
 }
 
 const moveSchema = z.object({ unitId: z.string().uuid("Choose the unit the guest stays in.") });
+
+const splitSchema = z
+  .array(
+    z.object({
+      unit_id: z.string().uuid("Choose a unit for each part."),
+      check_in: isoDate,
+      check_out: isoDate,
+    })
+  )
+  .min(2, "Split the stay into at least two parts.")
+  .max(12);
+
+/**
+ * Splits a stay over several units, one after another (split_booking, 0084):
+ * the booking becomes the first part and each later part a new booking for the
+ * same guest and reservation. The price is shared by the nights; holds,
+ * cleans and income follow each part to its unit.
+ */
+export async function splitBooking(
+  bookingId: string,
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const profile = await requireProfile();
+  if (!can(profile.role, "bookings.manage")) {
+    return { error: "You do not have permission to change bookings." };
+  }
+  if (!z.string().uuid().safeParse(bookingId).success) return { error: "Booking not found." };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("parts") ?? "[]"));
+  } catch {
+    return { error: "Check the parts and try again." };
+  }
+  const parsed = splitSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the parts and try again." };
+
+  const supabase = await createClient();
+  const { data: booking } = await supabase.from("bookings").select("unit_id").eq("id", bookingId).maybeSingle();
+  if (!booking) return { error: "Booking not found." };
+
+  const { error } = await supabase.rpc("split_booking", { p_booking_id: bookingId, p_parts: parsed.data });
+  if (error) return { error: explain(error) };
+  await supabase.rpc("post_completed_bookings");
+
+  revalidatePath("/bookings");
+  revalidatePath(`/bookings/${bookingId}`);
+  for (const unitId of new Set([booking.unit_id, ...parsed.data.map((p) => p.unit_id)])) {
+    revalidatePath(`/units/${unitId}`);
+  }
+  revalidatePath("/calendar");
+  return { success: `Stay split over ${parsed.data.length} units. Each part is its own booking now.` };
+}
 
 /**
  * Moves a stay to the unit the guest really stays in (move_booking, 0047):

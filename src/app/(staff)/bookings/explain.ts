@@ -8,7 +8,7 @@ export function explain(error: { code?: string; message: string }): string {
     return "This unit has no valid DET permit covering the check-in date. Add or renew the permit on the unit's DET permits tab first.";
   }
   if (error.code === "23P01" || error.message.includes("bookings_no_overlap")) {
-    return "These dates overlap another booking for this unit.";
+    return "These dates overlap another booking for this unit (for a split stay: one of the units chosen is booked then).";
   }
   if (error.code === "42501" || error.message.includes("row-level security")) {
     return "You do not have access to this unit. Ask a super admin to assign it to you.";

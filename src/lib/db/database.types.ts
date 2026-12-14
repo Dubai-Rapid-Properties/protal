@@ -5706,6 +5706,10 @@ export type Database = {
         Args: { p_booking_id: string; p_unit_id: string };
         Returns: undefined;
       };
+      split_booking: {
+        Args: { p_booking_id: string; p_parts: Json };
+        Returns: string[];
+      };
       mark_airbnb_blocked: {
         Args: Record<string, unknown>;
         Returns: unknown;
