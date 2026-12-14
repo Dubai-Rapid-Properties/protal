@@ -40,7 +40,7 @@ import { formatPercent } from "@/lib/money";
 import { UNIT_KIND, FURNISHING, COMPLIANCE_KIND } from "@/lib/labels";
 import { RecordActions } from "@/components/domain/record-actions";
 import { archiveUnit, deleteUnit, restoreUnit } from "../actions";
-import { PermitDialog } from "./permit-dialog";
+import { PermitDialog, PermitFileButton } from "./permit-dialog";
 import { BlockDatesDialog, BlockNoteDialog, RemoveBlockButton } from "./block-dates";
 import { ChannelSync, type ChannelStay } from "./channel-sync";
 import { env } from "@/lib/env";
@@ -186,6 +186,11 @@ export default async function UnitDetailPage({
   const permits = permitResult.data ?? [];
   const compliance = complianceResult.data ?? [];
   const documents = documentsResult.data ?? [];
+  // Each permit's latest filed copy (documents arrive newest first).
+  const permitFiles = new Map<string, string>();
+  for (const d of documents) {
+    if (d.entity_kind === "permit" && d.entity_id && !permitFiles.has(d.entity_id)) permitFiles.set(d.entity_id, d.id);
+  }
   const agreement = agreementResult.data;
   const stays = (staysResult.data ?? []).map((b) => ({
     id: b.id,
@@ -718,7 +723,7 @@ export default async function UnitDetailPage({
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle className="text-base">DET holiday home permits</CardTitle>
                 {can(profile.role, "permits.manage") && (
-                  <PermitDialog unitId={unit.id} hasPermit={permits.length > 0} />
+                  <PermitDialog unitId={unit.id} hasPermit={permits.length > 0} latest={permits[0]} />
                 )}
               </CardHeader>
               <CardContent className="p-0">
@@ -756,6 +761,11 @@ export default async function UnitDetailPage({
                               />
                             ) : (
                               permit.permit_number
+                            )}
+                            {permitFiles.get(permit.id) && (
+                              <div>
+                                <PermitFileButton documentId={permitFiles.get(permit.id)!} />
+                              </div>
                             )}
                           </TableCell>
                           <TableCell className="text-sm">

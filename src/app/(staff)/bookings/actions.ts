@@ -14,6 +14,8 @@ import { earningsToBookingAmounts, parseAirbnbEarnings } from "@/lib/airbnb/earn
 import { explain } from "./explain";
 
 export type ActionState = { error?: string; success?: string };
+/** A permit saved: its id, so the permit's PDF can be filed against it. */
+export type PermitActionState = ActionState & { permitId?: string };
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
 const optionalDate = isoDate.optional().or(z.literal("").transform(() => undefined));
@@ -41,9 +43,9 @@ const permitSchema = z
 
 export async function addPermit(
   unitId: string,
-  _prev: ActionState,
+  _prev: PermitActionState,
   formData: FormData
-): Promise<ActionState> {
+): Promise<PermitActionState> {
   const profile = await requireProfile();
   if (!can(profile.role, "permits.manage")) {
     return { error: "You do not have permission to record DET permits." };
@@ -57,7 +59,7 @@ export async function addPermit(
   const input = parsed.data;
   const supabase = await createClient();
 
-  const { error } = await supabase.from("holiday_home_permits").insert({
+  const { data: added, error } = await supabase.from("holiday_home_permits").insert({
     unit_id: unitId,
     permit_number: input.permitNumber,
     det_classification: input.classification || null,
@@ -70,14 +72,14 @@ export async function addPermit(
     noc_expires_on: input.nocExpiresOn ?? null,
     notes: input.notes || null,
     created_by: profile.id,
-  });
+  }).select("id").single();
   if (error) return { error: explain(error) };
 
   revalidatePath(`/units/${unitId}`);
   revalidatePath("/units");
   revalidatePath("/dashboard");
   revalidatePath("/compliance");
-  return { success: `Permit ${input.permitNumber} recorded.` };
+  return { success: `Permit ${input.permitNumber} recorded.`, permitId: added.id };
 }
 
 const PERMIT_STATUSES = ["draft", "pending", "active", "expired", "suspended", "cancelled"] as const;
@@ -86,9 +88,9 @@ const PERMIT_STATUSES = ["draft", "pending", "active", "expired", "suspended", "
 export async function updatePermit(
   permitId: string,
   unitId: string,
-  _prev: ActionState,
+  _prev: PermitActionState,
   formData: FormData
-): Promise<ActionState> {
+): Promise<PermitActionState> {
   const profile = await requireProfile();
   if (!can(profile.role, "permits.manage")) {
     return { error: "You do not have permission to change DET permits." };
@@ -130,7 +132,7 @@ export async function updatePermit(
   revalidatePath("/units");
   revalidatePath("/dashboard");
   revalidatePath("/compliance");
-  return { success: `Permit ${input.permitNumber} updated.` };
+  return { success: `Permit ${input.permitNumber} updated.`, permitId };
 }
 
 /** Removes a permit recorded by mistake. Bookings keep the number they were made under. */
