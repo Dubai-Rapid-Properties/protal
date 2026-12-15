@@ -11,12 +11,12 @@ import { formatDate } from "@/lib/dates";
 import { LOGO_BLACK_PNG_BASE64 } from "./logo-png";
 import {
   bookingFee,
-  ownerStayCheckOut,
+  breakdownRows,
   ownerStayLabel,
+  ownerStayNights,
   statementOwnerStays,
   statementProperties,
   statementSummary,
-  stayInPeriod,
 } from "./summary";
 import type { EmailLine, EmailStatement } from "./email";
 
@@ -206,16 +206,35 @@ export async function buildStatementPdf(input: {
     rule(y);
     y -= 14;
   };
-  if (s.income.length === 0 && s.feeLines.length === 0) {
+  // Owner stays (0085) go in with the bookings, by check-in, at AED 0.
+  const ownerStays = statementOwnerStays(statement);
+  const stayRows = breakdownRows(s.income, ownerStays, statement.period_start, statement.period_end);
+  if (stayRows.length === 0 && s.feeLines.length === 0) {
     draw("No bookings in this period.", M, y, { color: MUTED });
     y -= 20;
   } else {
     header();
-    for (const l of s.income) {
+    for (const row of stayRows) {
       need(28);
+      if (row.kind === "owner_stay") {
+        draw(ownerStayLabel(row.stay.note), col.guest, y, { size: 8.5, max: 142 });
+        draw(formatDate(row.checkIn), col.inn, y, { size: 8.5 });
+        draw(formatDate(row.checkOut), col.out, y, { size: 8.5 });
+        draw(String(row.stay.nights), col.nights, y, { size: 8.5, right: true });
+        draw(money(0), col.rent, y, { size: 8.5, right: true });
+        draw(money(0), col.fee, y, { size: 8.5, right: true });
+        draw(money(0), col.net, y, { size: 8.5, right: true });
+        y -= 10;
+        draw(["Owner stay", row.stay.unit_label].filter(Boolean).join(" · "), col.guest, y, { size: 7, color: MUTED, max: 290 });
+        y -= 8;
+        rule(y);
+        y -= 13;
+        continue;
+      }
+      const l = row.line;
       const fee = bookingFee(l);
       // Only the part of the stay inside this statement's period.
-      const stay = stayInPeriod(l, statement.period_start, statement.period_end);
+      const stay = { checkIn: row.checkIn, checkOut: row.checkOut };
       draw(l.guest_name || l.description, col.guest, y, { size: 8.5, max: 142 });
       draw(stay.checkIn ? formatDate(stay.checkIn) : "—", col.inn, y, { size: 8.5 });
       draw(formatDate(stay.checkOut), col.out, y, { size: 8.5 });
@@ -244,45 +263,12 @@ export async function buildStatementPdf(input: {
     page.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 1.5, color: INK });
     y -= 4;
     draw("Total", col.guest, y, { size: 9, f: bold });
-    draw(String(statement.rented_nights), col.nights, y, { size: 9, f: bold, right: true });
+    draw(String(Number(statement.rented_nights) + ownerStayNights(ownerStays)), col.nights, y, { size: 9, f: bold, right: true });
     draw(money(s.grossIncome), col.rent, y, { size: 9, f: bold, right: true });
     draw(less(s.totalFee), col.fee, y, { size: 9, f: bold, right: true });
     draw(money(s.grossIncome - s.totalFee), col.net, y, { size: 9, f: bold, right: true });
     y -= 14;
     if (Number(statement.vat_total_aed) > 0) draw(`Management fee shown including VAT at ${vat}.`, M, y, { size: 7.5, color: MUTED });
-    y -= 26;
-  }
-
-  // Owner stays (0085): no rent, so not bookings or rented nights
-  const ownerStays = statementOwnerStays(statement);
-  if (ownerStays.length > 0) {
-    need(70);
-    draw("OWNER STAYS", M, y, { size: 9, f: bold, color: MUTED });
-    y -= 20;
-    draw("GUEST", col.guest, y, { size: 7, f: bold, color: MUTED });
-    draw("CHECK-IN", col.inn, y, { size: 7, f: bold, color: MUTED });
-    draw("CHECK-OUT", col.out, y, { size: 7, f: bold, color: MUTED });
-    draw("NIGHTS", col.nights, y, { size: 7, f: bold, color: MUTED, right: true });
-    draw("RENT", col.rent, y, { size: 7, f: bold, color: MUTED, right: true });
-    y -= 6;
-    rule(y);
-    y -= 14;
-    for (const stay of ownerStays) {
-      need(28);
-      draw(ownerStayLabel(stay.note), col.guest, y, { size: 8.5, max: 142 });
-      draw(formatDate(stay.start_date), col.inn, y, { size: 8.5 });
-      draw(formatDate(ownerStayCheckOut(stay, statement.period_end)), col.out, y, { size: 8.5 });
-      draw(String(stay.nights), col.nights, y, { size: 8.5, right: true });
-      draw("—", col.rent, y, { size: 8.5, right: true });
-      if (stay.unit_label) {
-        y -= 10;
-        draw(stay.unit_label, col.guest, y, { size: 7, color: MUTED, max: 290 });
-      }
-      y -= 8;
-      rule(y);
-      y -= 13;
-    }
-    draw("Owner stays earn no rent and are not counted as rented nights or in occupancy.", M, y, { size: 7.5, color: MUTED });
     y -= 26;
   }
 

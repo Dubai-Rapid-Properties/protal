@@ -3,12 +3,12 @@ import { formatDate } from "@/lib/dates";
 import type { Tables } from "@/lib/db/database.types";
 import {
   bookingFee,
-  ownerStayCheckOut,
+  breakdownRows,
   ownerStayLabel,
+  ownerStayNights,
   statementOwnerStays,
   statementProperties,
   statementSummary,
-  stayInPeriod,
 } from "@/lib/statements/summary";
 
 type Statement = Tables<"owner_statements">;
@@ -62,7 +62,9 @@ export function StatementDocument({
     .filter(Boolean)
     .join(" + ");
 
+  // Owner stays (0085) go in the booking breakdown with the bookings, at AED 0.
   const ownerStays = statementOwnerStays(statement);
+  const rows = breakdownRows(income, ownerStays, statement.period_start, statement.period_end);
   const properties = statementProperties(lines);
   const unitCount = new Set(lines.filter((l) => l.unit_id).map((l) => l.unit_id)).size;
 
@@ -255,7 +257,7 @@ export function StatementDocument({
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
           Booking breakdown
         </h2>
-        {income.length === 0 && feeLines.length === 0 ? (
+        {rows.length === 0 && feeLines.length === 0 ? (
           <p className="text-sm text-neutral-500">No bookings in this period.</p>
         ) : (
           <table className="tabular w-full text-xs sm:text-sm">
@@ -271,10 +273,30 @@ export function StatementDocument({
               </tr>
             </thead>
             <tbody>
-              {income.map((line) => {
+              {rows.map((row) => {
+                if (row.kind === "owner_stay") {
+                  // An owner stay (0085): shown like a booking, at AED 0.
+                  return (
+                    <tr key={`owner-${row.stay.unit_id}-${row.stay.start_date}`} className="border-b border-neutral-100 align-top">
+                      <td className="py-1.5 pr-2">
+                        {ownerStayLabel(row.stay.note)}
+                        <span className="block text-xs text-neutral-500">
+                          Owner stay{unitCount > 1 && row.stay.unit_label ? ` · ${row.stay.unit_label}` : ""}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap py-1.5 pr-2">{formatDate(row.checkIn)}</td>
+                      <td className="whitespace-nowrap py-1.5 pr-2">{formatDate(row.checkOut)}</td>
+                      <td className="py-1.5 pr-2 text-right">{row.stay.nights}</td>
+                      <td className="py-1.5 pr-2 text-right">{formatAED(0)}</td>
+                      <td className="py-1.5 pr-2 text-right">{formatAED(0)}</td>
+                      <td className="py-1.5 text-right">{formatAED(0)}</td>
+                    </tr>
+                  );
+                }
+                const line = row.line;
                 const fee = bookingFee(line);
                 // Only the part of the stay inside this statement's period.
-                const stay = stayInPeriod(line, statement.period_start, statement.period_end);
+                const stay = { checkIn: row.checkIn, checkOut: row.checkOut };
                 return (
                   <tr key={line.id} className="border-b border-neutral-100 align-top">
                     <td className="py-1.5 pr-2">
@@ -314,7 +336,7 @@ export function StatementDocument({
                 <td className="pt-2 pr-2" colSpan={3}>
                   Total
                 </td>
-                <td className="pt-2 pr-2 text-right">{statement.rented_nights ?? 0}</td>
+                <td className="pt-2 pr-2 text-right">{(statement.rented_nights ?? 0) + ownerStayNights(ownerStays)}</td>
                 <td className="pt-2 pr-2 text-right">{formatAED(grossIncome)}</td>
                 <td className="pt-2 pr-2 text-right">({formatAED(totalFee)})</td>
                 <td className="pt-2 text-right">{formatAED(grossIncome - totalFee)}</td>
@@ -326,47 +348,6 @@ export function StatementDocument({
           <p className="mt-2 text-xs text-neutral-500">Management fee shown including VAT at {vatLabel}.</p>
         )}
       </section>
-
-      {/* Owner stays (0085): no rent, so not bookings or rented nights */}
-      {ownerStays.length > 0 && (
-        <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
-            Owner stays
-          </h2>
-          <table className="tabular w-full text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-neutral-300 text-left text-xs uppercase text-neutral-500">
-                <th className="py-1.5 pr-2">Guest</th>
-                <th className="py-1.5 pr-2">Check-in</th>
-                <th className="py-1.5 pr-2">Check-out</th>
-                <th className="py-1.5 pr-2 text-right">Nights</th>
-                <th className="py-1.5 text-right">Rent</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ownerStays.map((stay) => (
-                <tr key={`${stay.unit_id}-${stay.start_date}`} className="border-b border-neutral-100 align-top">
-                  <td className="py-1.5 pr-2">
-                    {ownerStayLabel(stay.note)}
-                    {unitCount > 1 && stay.unit_label && (
-                      <span className="block text-xs text-neutral-500">{stay.unit_label}</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 pr-2">{formatDate(stay.start_date)}</td>
-                  <td className="whitespace-nowrap py-1.5 pr-2">
-                    {formatDate(ownerStayCheckOut(stay, statement.period_end))}
-                  </td>
-                  <td className="py-1.5 pr-2 text-right">{stay.nights}</td>
-                  <td className="py-1.5 text-right">—</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-neutral-500">
-            Owner stays earn no rent and are not counted as rented nights or in occupancy.
-          </p>
-        </section>
-      )}
 
       {/* Expense detail, with VAT shown separately per line */}
       <section className="mb-8">
