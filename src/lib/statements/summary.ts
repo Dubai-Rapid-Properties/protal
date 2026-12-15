@@ -119,3 +119,37 @@ export function ownerStayLabel(note: string | null | undefined): string {
 /** An owner stay's check-out as the statement shows it, like a booking's: at most the period's last day. */
 export const ownerStayCheckOut = (stay: StatementOwnerStay, periodEnd: string) =>
   stay.end_date > periodEnd ? periodEnd : stay.end_date;
+
+/** A row of the booking breakdown: a booking, or an owner stay at AED 0 (0085). */
+export type BreakdownRow<L> =
+  | { kind: "booking"; line: L; checkIn: string | null; checkOut: string }
+  | { kind: "owner_stay"; stay: StatementOwnerStay; checkIn: string; checkOut: string };
+
+/**
+ * The booking breakdown's rows: the bookings and the owner stays together, by
+ * check-in, each with its dates inside the statement period.
+ */
+export function breakdownRows<L extends { check_in: string | null; check_out: string | null; entry_date: string }>(
+  income: L[],
+  ownerStays: StatementOwnerStay[],
+  periodStart: string,
+  periodEnd: string
+): BreakdownRow<L>[] {
+  const rows: BreakdownRow<L>[] = [
+    ...income.map((line) => ({ kind: "booking" as const, line, ...stayInPeriod(line, periodStart, periodEnd) })),
+    ...ownerStays.map((stay) => ({
+      kind: "owner_stay" as const,
+      stay,
+      checkIn: stay.start_date,
+      checkOut: ownerStayCheckOut(stay, periodEnd),
+    })),
+  ];
+  // Stable: bookings keep their order among themselves.
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => (a.row.checkIn ?? a.row.checkOut).localeCompare(b.row.checkIn ?? b.row.checkOut) || a.i - b.i)
+    .map(({ row }) => row);
+}
+
+/** The nights of the owner stays on a statement. */
+export const ownerStayNights = (stays: StatementOwnerStay[]) => stays.reduce((n, s) => n + Number(s.nights), 0);
