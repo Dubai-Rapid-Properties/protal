@@ -41,12 +41,15 @@ export default async function CompanyProfitPage() {
   const rows = (statements ?? []).flatMap((s) =>
     statementProfit(byStatement.get(s.id) ?? []).rows.map((r) => ({ statement: s, ...r }))
   );
-  // Totals per statement period ("16 Oct - 15 Nov 2026"), newest first.
-  const periods = new Map<string, { fee: number; adjustments: number; profit: number }>();
+  // Totals per statement cycle, newest first. Statements are grouped by the
+  // month their period ends in, so a cycle whose dates were moved by a day or
+  // two (16 Nov - 17 Dec, 19 Nov - 15 Dec) still counts with 16 Nov - 15 Dec.
+  const periods = new Map<string, { label: string; statements: Set<string>; fee: number; adjustments: number; profit: number }>();
   for (const r of rows) {
-    const key = formatPeriod(r.statement.period_start, r.statement.period_end);
-    const t = periods.get(key) ?? { fee: 0, adjustments: 0, profit: 0 };
-    periods.set(key, { fee: t.fee + r.fee, adjustments: t.adjustments + r.adjustments, profit: t.profit + r.profit });
+    const key = r.statement.period_end.slice(0, 7);
+    const t = periods.get(key) ?? { label: cycleLabel(key), statements: new Set<string>(), fee: 0, adjustments: 0, profit: 0 };
+    t.statements.add(r.statement.id);
+    periods.set(key, { ...t, fee: t.fee + r.fee, adjustments: t.adjustments + r.adjustments, profit: t.profit + r.profit });
   }
 
   return (
@@ -71,9 +74,14 @@ export default async function CompanyProfitPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...periods].map(([period, t]) => (
-                  <TableRow key={period}>
-                    <TableCell className="font-medium">{period}</TableCell>
+                {[...periods].map(([key, t]) => (
+                  <TableRow key={key}>
+                    <TableCell>
+                      <div className="font-medium whitespace-nowrap">{t.label}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t.statements.size} statement{t.statements.size === 1 ? "" : "s"}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-right"><Money amount={t.fee} /></TableCell>
                     <TableCell className="text-right"><Money amount={t.adjustments} /></TableCell>
                     <TableCell className="text-right font-medium"><Money amount={t.profit} /></TableCell>
@@ -118,4 +126,15 @@ export default async function CompanyProfitPage() {
       )}
     </>
   );
+}
+
+/** "2026-12" -> "Nov – Dec 2026": the statement cycle that ends in that month. */
+function cycleLabel(yearMonth: string): string {
+  const [y, m] = yearMonth.split("-").map(Number);
+  const end = new Date(y, m - 1, 1);
+  const start = new Date(y, m - 2, 1);
+  const short = (d: Date) => d.toLocaleString("en-GB", { month: "short" });
+  return start.getFullYear() === end.getFullYear()
+    ? `${short(start)} – ${short(end)} ${y}`
+    : `${short(start)} ${start.getFullYear()} – ${short(end)} ${y}`;
 }
