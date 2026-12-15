@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireCapability } from "@/lib/auth/session";
 import { PageHeader, EmptyState, Money } from "@/components/domain/shared";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatPeriod } from "@/lib/dates";
 import { statementProfit, type ProfitLine } from "@/lib/statements/profit";
@@ -44,11 +44,13 @@ export default async function CompanyProfitPage() {
   // Totals per statement cycle, newest first. Statements are grouped by the
   // month their period ends in, so a cycle whose dates were moved by a day or
   // two (16 Nov - 17 Dec, 19 Nov - 15 Dec) still counts with 16 Nov - 15 Dec.
-  const periods = new Map<string, { label: string; statements: Set<string>; fee: number; adjustments: number; profit: number }>();
+  type Row = (typeof rows)[number];
+  const periods = new Map<string, { label: string; statements: Set<string>; rows: Row[]; fee: number; adjustments: number; profit: number }>();
   for (const r of rows) {
     const key = r.statement.period_end.slice(0, 7);
-    const t = periods.get(key) ?? { label: cycleLabel(key), statements: new Set<string>(), fee: 0, adjustments: 0, profit: 0 };
+    const t = periods.get(key) ?? { label: cycleLabel(key), statements: new Set<string>(), rows: [] as Row[], fee: 0, adjustments: 0, profit: 0 };
     t.statements.add(r.statement.id);
+    t.rows.push(r);
     periods.set(key, { ...t, fee: t.fee + r.fee, adjustments: t.adjustments + r.adjustments, profit: t.profit + r.profit });
   }
 
@@ -90,38 +92,54 @@ export default async function CompanyProfitPage() {
               </TableBody>
             </Table>
           </Card>
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Statement</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Property</TableHead>
-                  <TableHead>Period</TableHead>
-                  <TableHead className="text-right">Mgmt fee</TableHead>
-                  <TableHead className="text-right">Adjustments</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow key={`${r.statement.id}-${r.property}`}>
-                    <TableCell>
-                      <Link href={`/finance/statements/${r.statement.id}`} className="font-medium hover:underline">
-                        {r.statement.statement_number}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{r.statement.owners?.full_name}</TableCell>
-                    <TableCell>{r.property}</TableCell>
-                    <TableCell className="whitespace-nowrap">{formatPeriod(r.statement.period_start, r.statement.period_end)}</TableCell>
-                    <TableCell className="text-right"><Money amount={r.fee} /></TableCell>
-                    <TableCell className="text-right"><Money amount={r.adjustments} /></TableCell>
-                    <TableCell className="text-right font-medium"><Money amount={r.profit} /></TableCell>
+          {/* The statements of each cycle, one card per month. */}
+          {[...periods].map(([key, t]) => (
+            <Card key={key}>
+              <CardHeader className="flex flex-row items-baseline justify-between gap-4 space-y-0">
+                <CardTitle className="text-base">{t.label}</CardTitle>
+                <span className="text-sm text-muted-foreground">
+                  {t.statements.size} statement{t.statements.size === 1 ? "" : "s"} · Profit{" "}
+                  <span className="font-medium text-foreground"><Money amount={t.profit} /></span>
+                </span>
+              </CardHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Statement</TableHead>
+                    <TableHead>Owner</TableHead>
+                    <TableHead>Property</TableHead>
+                    <TableHead>Period</TableHead>
+                    <TableHead className="text-right">Mgmt fee</TableHead>
+                    <TableHead className="text-right">Adjustments</TableHead>
+                    <TableHead className="text-right">Profit</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                </TableHeader>
+                <TableBody>
+                  {t.rows.map((r) => (
+                    <TableRow key={`${r.statement.id}-${r.property}`}>
+                      <TableCell>
+                        <Link href={`/finance/statements/${r.statement.id}`} className="font-medium hover:underline">
+                          {r.statement.statement_number}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{r.statement.owners?.full_name}</TableCell>
+                      <TableCell>{r.property}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatPeriod(r.statement.period_start, r.statement.period_end)}</TableCell>
+                      <TableCell className="text-right"><Money amount={r.fee} /></TableCell>
+                      <TableCell className="text-right"><Money amount={r.adjustments} /></TableCell>
+                      <TableCell className="text-right font-medium"><Money amount={r.profit} /></TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow className="bg-muted/40">
+                    <TableCell colSpan={4} className="font-medium">Total {t.label}</TableCell>
+                    <TableCell className="text-right font-medium"><Money amount={t.fee} /></TableCell>
+                    <TableCell className="text-right font-medium"><Money amount={t.adjustments} /></TableCell>
+                    <TableCell className="text-right font-medium"><Money amount={t.profit} /></TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </Card>
+          ))}
         </div>
       )}
     </>
