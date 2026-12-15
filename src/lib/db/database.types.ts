@@ -3241,6 +3241,7 @@ export type Database = {
           fee_vat_applied: boolean | null;
           other_fees_aed: number;
           other_fees_note: string | null;
+          owner_stays: Json;
           unit_id: string | null;
           excluded_entries: string[] | null;
           other_charges_aed: number;
@@ -3282,6 +3283,7 @@ export type Database = {
           fee_vat_applied?: boolean | null;
           other_fees_aed?: number;
           other_fees_note?: string | null;
+          owner_stays?: Json;
           unit_id?: string | null;
           excluded_entries?: string[] | null;
           other_charges_aed?: number;
@@ -3323,6 +3325,7 @@ export type Database = {
           fee_vat_applied?: boolean | null;
           other_fees_aed?: number;
           other_fees_note?: string | null;
+          owner_stays?: Json;
           unit_id?: string | null;
           excluded_entries?: string[] | null;
           other_charges_aed?: number;

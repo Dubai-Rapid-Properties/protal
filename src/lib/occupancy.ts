@@ -2,9 +2,13 @@ import { addDays, coversNight } from "@/lib/calendar";
 
 /**
  * Occupancy of a holiday home over a run of nights: the nights a guest stayed
- * (or will stay), out of the nights it could be let. A night closed for any
- * other reason - the owner's own stay, maintenance, a block, a period closed
- * on Airbnb - could not be let, so it counts for neither.
+ * (or will stay), out of the nights it could be let. A night closed for
+ * maintenance, a block or a period closed on Airbnb could not be let, so it
+ * counts for neither.
+ *
+ * An owner stay (the owner, or someone they send) earns no rent: its nights
+ * count as nights that could be let and were not, so they lower occupancy,
+ * even where Airbnb also shows them closed (our own export closes them there).
  *
  * Works night by night, so a stay and a block over the same nights are never
  * counted twice. Dates are ISO `YYYY-MM-DD`; ranges are half-open [start, end).
@@ -22,15 +26,20 @@ export function occupancy(
   from: string,
   to: string,
   stays: { start: string; end: string }[],
-  closed: { start: string; end: string }[]
+  closed: { start: string; end: string; reason?: string | null }[]
 ): Occupancy {
   let booked = 0;
   let available = 0;
+  const ownerStays = closed.filter((c) => c.reason === "owner_stay");
+  const otherClosed = closed.filter((c) => c.reason !== "owner_stay");
   for (let night = from; night < to; night = addDays(night, 1)) {
     if (stays.some((s) => coversNight(night, s.start, s.end))) {
       booked++;
       available++;
-    } else if (!closed.some((c) => coversNight(night, c.start, c.end))) {
+    } else if (
+      ownerStays.some((c) => coversNight(night, c.start, c.end)) ||
+      !otherClosed.some((c) => coversNight(night, c.start, c.end))
+    ) {
       available++;
     }
   }

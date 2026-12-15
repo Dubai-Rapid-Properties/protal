@@ -88,3 +88,34 @@ export function statementProperties(lines: { unit_label?: string | null }[]): st
   }
   return seen;
 }
+
+/** An owner stay on a statement (0085): no rent, shown with its dates. */
+export interface StatementOwnerStay {
+  unit_id: string;
+  unit_label: string | null;
+  note: string | null;
+  start_date: string;
+  /** The day it ends, or the day after the period: no night that day. */
+  end_date: string;
+  nights: number;
+}
+
+/** The owner stays a statement keeps (owner_statements.owner_stays). */
+export function statementOwnerStays(statement: { owner_stays?: unknown }): StatementOwnerStay[] {
+  return Array.isArray(statement.owner_stays) ? (statement.owner_stays as StatementOwnerStay[]) : [];
+}
+
+/**
+ * Who stayed, from the note the stay was recorded with: "Mato. Owner's friend"
+ * reads "Mato (Owner's friend)". A note without that shape is shown as it is.
+ */
+export function ownerStayLabel(note: string | null | undefined): string {
+  const text = (note ?? "").trim().replace(/\.+$/, "");
+  if (!text) return "Owner stay";
+  const m = text.match(/^([^.()]+?)\s*[.,\-–]\s+(.+)$/);
+  return m ? `${m[1]} (${m[2]})` : text;
+}
+
+/** An owner stay's check-out as the statement shows it, like a booking's: at most the period's last day. */
+export const ownerStayCheckOut = (stay: StatementOwnerStay, periodEnd: string) =>
+  stay.end_date > periodEnd ? periodEnd : stay.end_date;

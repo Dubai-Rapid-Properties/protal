@@ -1,7 +1,15 @@
 import { formatAED, formatPercent } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import type { Tables } from "@/lib/db/database.types";
-import { bookingFee, statementProperties, statementSummary, stayInPeriod } from "@/lib/statements/summary";
+import {
+  bookingFee,
+  ownerStayCheckOut,
+  ownerStayLabel,
+  statementOwnerStays,
+  statementProperties,
+  statementSummary,
+  stayInPeriod,
+} from "@/lib/statements/summary";
 
 type Statement = Tables<"owner_statements">;
 type Line = Tables<"owner_statement_lines">;
@@ -54,6 +62,7 @@ export function StatementDocument({
     .filter(Boolean)
     .join(" + ");
 
+  const ownerStays = statementOwnerStays(statement);
   const properties = statementProperties(lines);
   const unitCount = new Set(lines.filter((l) => l.unit_id).map((l) => l.unit_id)).size;
 
@@ -317,6 +326,47 @@ export function StatementDocument({
           <p className="mt-2 text-xs text-neutral-500">Management fee shown including VAT at {vatLabel}.</p>
         )}
       </section>
+
+      {/* Owner stays (0085): no rent, so not bookings or rented nights */}
+      {ownerStays.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+            Owner stays
+          </h2>
+          <table className="tabular w-full text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-neutral-300 text-left text-xs uppercase text-neutral-500">
+                <th className="py-1.5 pr-2">Guest</th>
+                <th className="py-1.5 pr-2">Check-in</th>
+                <th className="py-1.5 pr-2">Check-out</th>
+                <th className="py-1.5 pr-2 text-right">Nights</th>
+                <th className="py-1.5 text-right">Rent</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ownerStays.map((stay) => (
+                <tr key={`${stay.unit_id}-${stay.start_date}`} className="border-b border-neutral-100 align-top">
+                  <td className="py-1.5 pr-2">
+                    {ownerStayLabel(stay.note)}
+                    {unitCount > 1 && stay.unit_label && (
+                      <span className="block text-xs text-neutral-500">{stay.unit_label}</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap py-1.5 pr-2">{formatDate(stay.start_date)}</td>
+                  <td className="whitespace-nowrap py-1.5 pr-2">
+                    {formatDate(ownerStayCheckOut(stay, statement.period_end))}
+                  </td>
+                  <td className="py-1.5 pr-2 text-right">{stay.nights}</td>
+                  <td className="py-1.5 text-right">—</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-neutral-500">
+            Owner stays earn no rent and are not counted as rented nights or in occupancy.
+          </p>
+        </section>
+      )}
 
       {/* Expense detail, with VAT shown separately per line */}
       <section className="mb-8">
