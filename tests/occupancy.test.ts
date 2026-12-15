@@ -15,9 +15,27 @@ test("only the nights inside the period count", () => {
   assert.equal(o.booked, 6); // 1-3 Nov and 28-30 Nov
 });
 
-test("an owner stay or block is not a night that could be let", () => {
-  const o = occupancy(...NOV, [{ start: "2026-11-01", end: "2026-11-11" }], [{ start: "2026-11-21", end: "2026-12-01" }]);
+test("a block or maintenance is not a night that could be let", () => {
+  const o = occupancy(...NOV, [{ start: "2026-11-01", end: "2026-11-11" }], [{ start: "2026-11-21", end: "2026-12-01", reason: "maintenance" }]);
   assert.deepEqual(o, { booked: 10, available: 20, rate: 50 });
+});
+
+test("an owner stay earns no rent: its nights count as empty and lower occupancy", () => {
+  const o = occupancy(...NOV, [{ start: "2026-11-01", end: "2026-11-11" }], [{ start: "2026-11-21", end: "2026-12-01", reason: "owner_stay" }]);
+  assert.deepEqual(o, { booked: 10, available: 30, rate: 33 });
+});
+
+test("an owner stay under Airbnb's closed nights still counts as empty", () => {
+  // Our export closes the owner stay on Airbnb, which then reports it back as a block.
+  const o = occupancy(
+    ...NOV,
+    [{ start: "2026-11-01", end: "2026-11-11" }],
+    [
+      { start: "2026-11-21", end: "2026-11-30", reason: "owner_stay" },
+      { start: "2026-11-28", end: "2026-12-01", reason: "channel_sync" },
+    ]
+  );
+  assert.deepEqual(o, { booked: 10, available: 29, rate: 34 }); // only the night of 30 Nov is closed
 });
 
 test("a stay under an Airbnb block is counted once, as booked", () => {

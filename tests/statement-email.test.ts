@@ -97,3 +97,14 @@ test("a stay's dates on the statement stay inside its period", async () => {
     { checkIn: null, checkOut: "2026-10-01" }
   );
 });
+
+test("owner stays show on the PDF by who stayed, without rent", async () => {
+  const withStay = {
+    ...statement,
+    owner_stays: [
+      { unit_id: "u1", unit_label: "Seven Palm - M20", note: "Mato. Owner's friend", start_date: "2026-11-21", end_date: "2026-11-30", nights: 9 },
+    ],
+  };
+  const bytes = await buildStatementPdf({ statement: withStay, lines, owner: { full_name: "Zhejun Shen" }, company });
+  assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 2);
+});

@@ -94,7 +94,7 @@ export default async function OwnerPortalPage() {
         .lt("check_in", occTo),
       supabase
         .from("owner_calendar_blocks_view")
-        .select("unit_id, start_date, end_date")
+        .select("unit_id, start_date, end_date, reason")
         .gt("end_date", occFrom)
         .lt("start_date", occTo),
     ]);
@@ -114,7 +114,7 @@ export default async function OwnerPortalPage() {
   const occClosed = occClosedResult.data ?? [];
   const unitOccupancy = holidayHomes.map((u) => {
     const stays = occStays.filter((b) => b.unit_id === u.id).map((b) => ({ start: b.check_in!, end: b.check_out! }));
-    const closed = occClosed.filter((c) => c.unit_id === u.id).map((c) => ({ start: c.start_date!, end: c.end_date! }));
+    const closed = occClosed.filter((c) => c.unit_id === u.id).map((c) => ({ start: c.start_date!, end: c.end_date!, reason: c.reason }));
     return {
       id: u.id!,
       label: `${u.property_name} · ${u.unit_number}`,
