@@ -1,5 +1,5 @@
 -- ============================================================================
--- D|R|P PMS - Editing a draft owner statement (0071)
+-- D|R|P PMS - Editing a draft owner statement (0071, 0086)
 --
 -- Runs after 02. Uses owner B (unit 2807) with income in June 2027, and
 -- removes what it adds.
@@ -21,6 +21,7 @@ declare
   v_number text;
   s owner_statements%rowtype;
   n integer;
+  v_by uuid;
 begin
   insert into ledger_entries (entry_date, unit_id, owner_id, category_id, direction, description, amount_aed, vat_applicable)
   values ('2027-06-05', v_unit, v_owner, inc, 'income', 'Stay E', 5000.00, false) returning id into a;
@@ -52,13 +53,25 @@ begin
   end if;
   raise notice 'TEST 341 PASS  the kept number does not reach the next statement';
 
-  -- TEST 342 - a draft waiting for approval cannot be edited.
-  update owner_statements set submitted_at = now() where id = v_stmt;
+  -- TEST 342 - a draft waiting for approval can still be edited (0086), and
+  -- still waits for approval, sent by the same person at the same time.
+  v_by := (select id from profiles order by created_at limit 1);
+  update owner_statements set submitted_at = '2027-07-01 10:00+04', submitted_by = v_by where id = v_stmt;
+  v_stmt := revise_owner_statement(v_stmt, '2027-06-01', '2027-06-30', 20, true);
+  select * into s from owner_statements where id = v_stmt;
+  if s.status <> 'draft' or s.submitted_at <> '2027-07-01 10:00+04' or s.submitted_by is distinct from v_by
+     or s.management_fee_aed <> 1000 or s.statement_number <> v_number then
+    raise exception 'TEST 342 FAILED: %', row_to_json(s);
+  end if;
+  raise notice 'TEST 342 PASS  a statement waiting for approval can be edited, and still waits';
+
+  -- TEST 343 - sent to the owner, it cannot be edited.
+  update owner_statements set status = 'issued', issued_on = '2027-07-01' where id = v_stmt;
   begin
     perform revise_owner_statement(v_stmt, '2027-06-01', '2027-06-30', 20, true);
-    raise exception 'TEST 342 FAILED: edited while waiting for approval';
+    raise exception 'TEST 343 FAILED: edited after it was sent to the owner';
   exception when check_violation then
-    raise notice 'TEST 342 PASS  a statement waiting for approval cannot be edited';
+    raise notice 'TEST 343 PASS  a statement sent to the owner cannot be edited';
   end;
 
   update ledger_entries set statement_id = null where id = a;

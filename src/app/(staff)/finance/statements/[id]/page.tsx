@@ -68,8 +68,9 @@ export default async function StatementDetailPage({
   const feesOn = (l: { deduction_items: unknown }) =>
     (Array.isArray(l.deduction_items) ? l.deduction_items : []) as { description: string; amount: number }[];
 
-  // A draft not waiting for the approver can be edited (0071): the dialog opens on its figures.
-  const editable = statement.status === "draft" && !statement.submitted_at && can(profile.role, "statements.issue");
+  // Editable until the approver sends it to the owner (0086), also while it
+  // waits for approval: the dialog opens on its figures.
+  const editable = statement.status === "draft" && can(profile.role, "statements.issue");
   const editDraft: Draft | null = editable
     ? {
         ownerId: statement.owner_id,
@@ -183,8 +184,8 @@ export default async function StatementDetailPage({
         {statement.status === "draft" && statement.submitted_at && (
           <p className="mb-5 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">
             {canApprove
-              ? `Waiting for your approval. Check the statement below, then approve it to email it to ${statement.owners?.email ?? "the owner (no email on file)"}.`
-              : `Sent for approval ${formatDateTime(statement.submitted_at)}. The approver emails it to the owner on approving.`}
+              ? `Waiting for your approval. Check the statement below and edit it if anything is wrong, then approve it to email it to ${statement.owners?.email ?? "the owner (no email on file)"}.`
+              : `Sent for approval ${formatDateTime(statement.submitted_at)}. It can still be edited until the approver emails it to the owner.`}
           </p>
         )}
         {statement.status === "draft" && !statement.submitted_at && statement.return_note && (
