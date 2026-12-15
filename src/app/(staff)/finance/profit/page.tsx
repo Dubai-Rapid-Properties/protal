@@ -41,13 +41,26 @@ export default async function CompanyProfitPage() {
   const rows = (statements ?? []).flatMap((s) =>
     statementProfit(byStatement.get(s.id) ?? []).rows.map((r) => ({ statement: s, ...r }))
   );
-  // Totals per statement period ("16 Oct - 15 Nov 2026"), newest first.
-  const periods = new Map<string, { fee: number; adjustments: number; profit: number }>();
+  // Totals per statement cycle, newest first. Statements in one cycle can have
+  // slightly different dates (16 Nov - 15 Dec, 19 Nov - 15 Dec, 16 Nov - 17 Dec),
+  // so they are grouped by the month the period ends in, and the row shows the
+  // span from the earliest start to the latest end of that group.
+  const groups = new Map<string, { start: string; end: string; fee: number; adjustments: number; profit: number }>();
   for (const r of rows) {
-    const key = formatPeriod(r.statement.period_start, r.statement.period_end);
-    const t = periods.get(key) ?? { fee: 0, adjustments: 0, profit: 0 };
-    periods.set(key, { fee: t.fee + r.fee, adjustments: t.adjustments + r.adjustments, profit: t.profit + r.profit });
+    const { period_start: start, period_end: end } = r.statement;
+    const key = String(end).slice(0, 7); // "2026-12"
+    const t = groups.get(key) ?? { start, end, fee: 0, adjustments: 0, profit: 0 };
+    groups.set(key, {
+      start: start < t.start ? start : t.start,
+      end: end > t.end ? end : t.end,
+      fee: t.fee + r.fee,
+      adjustments: t.adjustments + r.adjustments,
+      profit: t.profit + r.profit,
+    });
   }
+  const periods = [...groups]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([key, t]) => [key, formatPeriod(t.start, t.end), t] as const);
 
   return (
     <>
@@ -71,9 +84,9 @@ export default async function CompanyProfitPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...periods].map(([period, t]) => (
-                  <TableRow key={period}>
-                    <TableCell className="font-medium">{period}</TableCell>
+                {periods.map(([key, period, t]) => (
+                  <TableRow key={key}>
+                    <TableCell className="font-medium whitespace-nowrap">{period}</TableCell>
                     <TableCell className="text-right"><Money amount={t.fee} /></TableCell>
                     <TableCell className="text-right"><Money amount={t.adjustments} /></TableCell>
                     <TableCell className="text-right font-medium"><Money amount={t.profit} /></TableCell>
