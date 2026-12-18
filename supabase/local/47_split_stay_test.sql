@@ -62,6 +62,28 @@ begin
   if not v_failed then raise exception 'TEST 470 FAILED: a gap was accepted'; end if;
   raise notice 'TEST 470 PASS  parts must run back to back';
 
+  -- TEST 470b - a part on a unit booked in those nights names that booking (0088).
+  declare v_other uuid; v_msg text;
+  begin
+    insert into bookings (unit_id, channel, status, check_in, check_out, adults)
+    values (v_u2, 'direct', 'confirmed', '2027-12-30', '2028-01-02', 1) returning id into v_other;
+    begin
+      perform pg_temp.split_as(v_b, jsonb_build_array(
+        jsonb_build_object('unit_id', v_u1, 'check_in', '2027-12-24', 'check_out', '2027-12-29'),
+        jsonb_build_object('unit_id', v_u2, 'check_in', '2027-12-29', 'check_out', '2027-12-31'),
+        jsonb_build_object('unit_id', v_u3, 'check_in', '2027-12-31', 'check_out', '2028-01-07')));
+    exception when check_violation then
+      get stacked diagnostics v_msg = message_text;
+    end;
+    if v_msg is null or v_msg not like 'Part 2: % 2822 is already booked from 30 Dec 2027 to 02 Jan 2028 (%'
+       || (select booking_number from bookings where id = v_other) || ': confirmed%' then
+      raise exception 'TEST 470b FAILED: %', v_msg;
+    end if;
+    delete from housekeeping_tasks where booking_id = v_other;
+    delete from bookings where id = v_other;
+    raise notice 'TEST 470b PASS  a clash names the part, unit, dates and booking: %', v_msg;
+  end;
+
   -- TEST 471 - 24-29 Dec, 29-31 Dec, 31 Dec - 7 Jan on three units.
   v_ids := pg_temp.split_as(v_b, jsonb_build_array(
     jsonb_build_object('unit_id', v_u1, 'check_in', '2027-12-24', 'check_out', '2027-12-29'),
