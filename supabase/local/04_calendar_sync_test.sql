@@ -175,25 +175,25 @@ end $$;
 
 -- ---------------------------------------------------------------------------
 -- TEST 28 - no DET permit: Airbnb imports land and are flagged; a direct
--- booking on the same unit is still refused.
+-- booking on the same unit is recorded and flagged too (0087).
 -- ---------------------------------------------------------------------------
 do $$
-declare r jsonb; flagged boolean; refused boolean := false;
+declare r jsonb; flagged boolean; d uuid;
 begin
   r := pg_temp.sync_as('11111111-1111-1111-1111-111111111111', pg_temp.unit('1204'),
                        pg_temp.feed(pg_temp.ev('nopermit-1@airbnb.com', 5, 8)));
   select imported_without_permit into flagged from bookings where ical_uid = 'nopermit-1@airbnb.com';
 
-  begin
-    insert into bookings (unit_id, channel, status, check_in, check_out, adults)
-    values (pg_temp.unit('1204'), 'direct', 'confirmed', current_date + 20, current_date + 22, 1);
-  exception when check_violation then refused := true;
-  end;
+  insert into bookings (unit_id, channel, status, check_in, check_out, adults)
+  values (pg_temp.unit('1204'), 'direct', 'confirmed', current_date + 20, current_date + 22, 1)
+  returning id into d;
 
-  if not coalesce(flagged, false) or not refused or not (r->>'ok')::boolean then
-    raise exception 'TEST 28 FAILED: % flagged=% refused=%', r, flagged, refused;
+  if not coalesce(flagged, false) or not (r->>'ok')::boolean
+     or not (select imported_without_permit from bookings where id = d) then
+    raise exception 'TEST 28 FAILED: % flagged=%', r, flagged;
   end if;
-  raise notice 'TEST 28  PASS  unpermitted unit: import flagged, direct booking still blocked';
+  delete from bookings where id = d;
+  raise notice 'TEST 28  PASS  unpermitted unit: import and direct booking recorded and flagged';
 end $$;
 
 -- ---------------------------------------------------------------------------

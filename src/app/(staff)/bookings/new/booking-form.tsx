@@ -163,9 +163,9 @@ export function BookingForm({
       </FormSection>
 
       {unit && !unit.hasValidPermit && (
-        <Callout tone="danger" title="This unit has no valid DET permit">
-          A confirmed or tentative booking will be refused. Record the permit on the
-          unit&apos;s DET permits tab first, or save this as an enquiry.
+        <Callout tone="warning" title="This unit has no valid DET permit">
+          The booking will be saved and flagged until the permit is recorded on the
+          unit&apos;s DET permits tab. The flag clears by itself once it is.
         </Callout>
       )}
 

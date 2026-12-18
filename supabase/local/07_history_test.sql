@@ -84,12 +84,15 @@ begin
   assert not exists (select 1 from notifications where booking_id = b), 'a bulk import announces nothing';
   assert not exists (select 1 from messages where booking_id = b), 'and emails nobody';
 
-  -- A stay typed by hand with no permit is still refused.
+  -- A stay typed by hand with no permit is recorded and flagged too (0087).
+  declare d uuid;
   begin
     insert into bookings (booking_number, unit_id, channel, status, check_in, check_out, adults)
-    values ('', v_unit, 'direct', 'confirmed', '2029-07-01', '2029-07-03', 1);
-    raise exception 'a direct booking without a permit was accepted';
-  exception when check_violation then null;
+    values ('', v_unit, 'direct', 'confirmed', '2029-07-01', '2029-07-03', 1)
+    returning id into d;
+    assert (select imported_without_permit from bookings where id = d),
+      'a direct booking without a permit is flagged';
+    delete from bookings where id = d;
   end;
 
   -- The calendar feed later carries the same reservation: adopted, not duplicated.

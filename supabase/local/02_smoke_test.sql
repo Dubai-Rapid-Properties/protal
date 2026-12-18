@@ -214,19 +214,31 @@ begin
     raise notice 'TEST 5  PASS  listing blocked - no valid DET permit on file';
   end;
 
+  -- A guest can be booked before the permit is on file (0087): the stay is
+  -- saved and flagged, and recording the permit clears the flag.
+  declare v_early uuid;
   begin
     insert into bookings (unit_id, channel, status, check_in, check_out, adults)
-    values (v_unit_b, 'direct', 'confirmed', '2026-09-10', '2026-09-15', 2);
-    raise exception 'TEST 5b FAILED: booking accepted without a DET permit';
-  exception when check_violation then
-    raise notice 'TEST 5b PASS  booking blocked - no valid DET permit on file';
-  end;
+    values (v_unit_b, 'direct', 'confirmed', current_date + 30, current_date + 33, 2)
+    returning id into v_early;
+    if not (select imported_without_permit from bookings where id = v_early) then
+      raise exception 'TEST 5b FAILED: booking without a DET permit not flagged';
+    end if;
+    raise notice 'TEST 5b PASS  booking without a DET permit accepted and flagged';
 
   insert into holiday_home_permits (unit_id, permit_number, operator_name,
                                     det_classification, issued_on, expires_on,
                                     status, noc_reference, noc_expires_on)
   values (v_unit_b, 'DET-HH-2026-44512', 'D|R|P Holiday Homes', 'Deluxe',
           current_date - 240, current_date + 500, 'active', 'NOC-MG1-2026-77', current_date + 500);
+
+    if (select imported_without_permit or permit_number_at_booking is distinct from 'DET-HH-2026-44512'
+          from bookings where id = v_early) then
+      raise exception 'TEST 5b FAILED: recording the permit did not clear the booking flag';
+    end if;
+    raise notice 'TEST 5b PASS  recording the permit cleared the flag and stamped the number';
+    delete from bookings where id = v_early;
+  end;
 
   insert into channel_listings (unit_id, channel, is_active, headline, base_rate_aed)
   values (v_unit_b, 'airbnb', true, 'Marina view 1BR', 720);

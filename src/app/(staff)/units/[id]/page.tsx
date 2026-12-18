@@ -334,8 +334,8 @@ export default async function UnitDetailPage({
         <div className="mb-5">
           <Callout tone="danger" title="No valid DET holiday home permit on file">
             This unit is set up for short-term letting but has no active permit. The
-            system will refuse to activate any channel listing or accept a booking
-            until one is recorded.
+            system will refuse to activate any channel listing until one is recorded.
+            Bookings are still accepted, flagged until the permit is added.
           </Callout>
         </div>
       )}

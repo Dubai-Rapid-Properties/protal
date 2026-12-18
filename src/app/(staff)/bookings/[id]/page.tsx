@@ -132,10 +132,10 @@ export default async function BookingPage({
 
       {b.imported_without_permit && b.status !== "cancelled" && (
         <div className="mb-5">
-          <Callout tone="danger" title="Imported without a valid DET permit">
-            This Airbnb reservation was recorded so its nights stay blocked, but the unit
-            had no valid DET permit for the check-in date. Add or renew the permit before
-            the guest arrives.
+          <Callout tone="warning" title="No valid DET permit yet">
+            The unit has no valid DET permit for the check-in date. Add or renew the
+            permit on the unit&apos;s DET permits tab before the guest arrives; this
+            flag then clears by itself.
           </Callout>
         </div>
       )}
