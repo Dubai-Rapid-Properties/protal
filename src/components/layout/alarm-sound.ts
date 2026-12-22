@@ -6,18 +6,32 @@ const RING_EVERY_MS = 4_000;
 
 /** Two short rising tones - loud enough to notice, no sound file needed. */
 function ring(ctx: AudioContext) {
+  tones(ctx, [880, 1175], 0.35, 0.3, 0.25);
+}
+
+/**
+ * The refund alarm's ring (useRingBurst): louder and longer - three rising
+ * pairs over about two seconds - as it rings only a few times every two
+ * hours and must be heard across the room.
+ */
+function loudRing(ctx: AudioContext) {
+  tones(ctx, [880, 1175, 880, 1175, 880, 1175], 0.32, 0.28, 0.8);
+}
+
+function tones(ctx: AudioContext, pitches: number[], step: number, length: number, peak: number) {
   const now = ctx.currentTime;
-  [0, 0.35].forEach((offset, i) => {
+  pitches.forEach((pitch, i) => {
+    const offset = i * step;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "square";
-    osc.frequency.value = i === 0 ? 880 : 1175;
+    osc.frequency.value = pitch;
     gain.gain.setValueAtTime(0.0001, now + offset);
-    gain.gain.exponentialRampToValueAtTime(0.25, now + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.3);
+    gain.gain.exponentialRampToValueAtTime(peak, now + offset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + length);
     osc.connect(gain).connect(ctx.destination);
     osc.start(now + offset);
-    osc.stop(now + offset + 0.32);
+    osc.stop(now + offset + length + 0.02);
   });
 }
 
@@ -91,7 +105,7 @@ export function useRingBurst(burstKey: string | null, times = 3, storageKey = "d
       rang = true;
       setSoundBlocked(false);
       window.localStorage.setItem(storageKey, burstKey);
-      for (let i = 0; i < times; i++) timers.push(window.setTimeout(() => ring(ctx), i * BURST_GAP_MS));
+      for (let i = 0; i < times; i++) timers.push(window.setTimeout(() => loudRing(ctx), i * BURST_GAP_MS));
     };
     play();
     window.addEventListener("pointerdown", play);

@@ -17,21 +17,35 @@ self.addEventListener("push", (event) => {
   }
   // A dot on the app icon until the portal is opened again.
   if (!message.ack && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => {});
-  event.waitUntil(
-    self.registration.showNotification(message.title, {
-      body: message.body,
-      tag: message.tag,
-      // A repeat of the same ring replaces the last one and rings again.
-      renotify: true,
-      requireInteraction: Boolean(message.ack),
-      vibrate: [400, 200, 400, 200, 400],
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      data: { url: message.url, ack: message.ack },
-      actions: message.ack ? [{ action: "done", title: "Done" }] : [],
-    })
-  );
+  event.waitUntil(show(message));
 });
+
+/*
+ * A repeat of the same ring (the same message.tag: the refund alarm every two
+ * hours, a stay alarm nobody has answered) must sound again. `renotify` does
+ * that on Android, but Safari (iPhone, Mac) ignores it, and a notification
+ * that replaces one under the same tag arrives silently. So the earlier one
+ * is closed and the new one is shown under a tag of its own: a new
+ * notification, with its sound, and still only one on the screen.
+ */
+async function show(message) {
+  const group = message.tag || null;
+  if (group) {
+    const shown = await self.registration.getNotifications().catch(() => []);
+    for (const n of shown) if (n.data && n.data.group === group) n.close();
+  }
+  return self.registration.showNotification(message.title, {
+    body: message.body,
+    tag: group ? `${group}:${Date.now()}` : undefined,
+    renotify: Boolean(group),
+    requireInteraction: Boolean(message.ack),
+    vibrate: [400, 200, 400, 200, 400],
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    data: { url: message.url, ack: message.ack, group },
+    actions: message.ack ? [{ action: "done", title: "Done" }] : [],
+  });
+}
 
 async function openPage(url) {
   const target = new URL(url || "/", self.location.origin).href;
