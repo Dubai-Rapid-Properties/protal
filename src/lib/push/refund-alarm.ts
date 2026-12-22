@@ -27,7 +27,8 @@ export function refundAlarmMessage(r: Pick<RefundRing, "ring" | "claims" | "tota
   return {
     title: `Refunds to pay: ${r.claims} claim${r.claims === 1 ? "" : "s"} · ${aed(r.total_aed)}`,
     body: `${r.owed ?? ""}${r.owed ? ". " : ""}Rings every ${REFUND_ALARM_EVERY_HOURS} hours until marked Refunded (${r.ring}/${REFUND_ALARM_RINGS}).`,
-    // The same tag: each ring replaces the last notification and rings again.
+    // The same tag: each ring replaces the last notification and, as a new
+    // notification (public/sw.js), rings again - on iPhone too.
     tag: "refund-alarm",
     url: "/refunds",
   };
