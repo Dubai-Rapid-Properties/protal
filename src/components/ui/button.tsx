@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-[var(--shadow-sm)] hover:bg-[var(--primary)]/90 hover:shadow-[var(--shadow-md)]",
         brand:
-          "bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold shadow-[var(--shadow-sm)] hover:brightness-105 hover:shadow-[var(--shadow-md)]",
+          "bg-[var(--brand)] text-[var(--brand-foreground)] font-semibold shadow-[var(--shadow-sm)] hover:bg-[#e0662f] hover:shadow-[var(--shadow-md)]",
         destructive:
           "bg-[var(--destructive)] text-[var(--destructive-foreground)] shadow-[var(--shadow-sm)] hover:bg-[var(--destructive)]/90",
         outline:

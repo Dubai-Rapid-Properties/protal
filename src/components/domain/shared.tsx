@@ -68,7 +68,7 @@ export function StatCard({
     success: { bar: "bg-[var(--success)]", tile: "bg-[var(--success)]/12 text-[var(--success)]" },
     warning: { bar: "bg-[var(--warning)]", tile: "bg-[var(--warning)]/18 text-[oklch(0.5_0.12_65)]" },
     danger: { bar: "bg-[var(--destructive)]", tile: "bg-[var(--destructive)]/12 text-[var(--destructive)]" },
-    brand: { bar: "bg-[var(--brand)]", tile: "bg-[var(--brand)]/18 text-[oklch(0.5_0.09_75)]" },
+    brand: { bar: "bg-[var(--brand)]", tile: "bg-[var(--brand)]/18 text-[#c2522a]" },
   };
   const style = toneStyle[tone];
 
