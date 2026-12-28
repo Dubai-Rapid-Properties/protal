@@ -156,7 +156,7 @@ export function Sidebar({
   const nav = (
     <nav className="flex h-full flex-col">
       <div className="px-5 pb-4 pt-6">
-        <Logo imageClassName="w-28" priority />
+        <Logo variant="portal" imageClassName="w-40" priority />
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 pb-3">
@@ -277,7 +277,7 @@ export function Sidebar({
         <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Open navigation">
           <Icons.Menu className="size-5" />
         </Button>
-        <Logo imageClassName="w-16" />
+        <Logo variant="portal" imageClassName="w-24" />
       </div>
 
       {open && (
