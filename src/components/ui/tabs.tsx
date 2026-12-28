@@ -14,7 +14,7 @@ const TabsList = React.forwardRef<
     ref={ref}
     className={cn(
       // Scrolls sideways on a phone instead of widening the page.
-      "inline-flex h-9 max-w-full items-center justify-start gap-1 overflow-x-auto rounded-lg bg-[var(--muted)] p-1 text-[var(--muted-foreground)]",
+      "inline-flex h-10 max-w-full items-center justify-start gap-1 overflow-x-auto rounded-xl bg-[var(--secondary)] p-1 text-[var(--muted-foreground)]",
       className
     )}
     {...props}
@@ -29,9 +29,9 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all",
+      "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-all hover:text-[var(--foreground)]",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
-      "data-[state=active]:bg-[var(--background)] data-[state=active]:text-[var(--foreground)] data-[state=active]:shadow-sm",
+      "data-[state=active]:bg-[var(--card)] data-[state=active]:text-[var(--foreground)] data-[state=active]:shadow-[var(--shadow-sm)]",
       className
     )}
     {...props}

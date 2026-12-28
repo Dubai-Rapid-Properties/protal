@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { Toaster } from "sonner";
 import { env } from "@/lib/env";
 import "./globals.css";
+
+// Self-hosted at build time: no request to Google from the visitor's browser.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -29,10 +33,10 @@ export default function RootLayout({
   // lang/dir are set here so the Arabic pass only has to flip these two
   // attributes once a locale cookie exists.
   return (
-    <html lang="en" dir="ltr" suppressHydrationWarning>
+    <html lang="en" dir="ltr" className={inter.variable} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
         {children}
-        <Toaster richColors position="top-right" />
+        <Toaster richColors position="top-right" toastOptions={{ style: { borderRadius: "0.75rem" } }} />
       </body>
     </html>
   );

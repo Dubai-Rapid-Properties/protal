@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatAED } from "@/lib/money";
@@ -17,15 +18,15 @@ export function PageHeader({
   breadcrumb?: { label: string; href?: string }[];
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {breadcrumb && breadcrumb.length > 0 && (
-          <nav className="mb-1 flex flex-wrap items-center gap-1 text-xs text-[var(--muted-foreground)]">
+          <nav className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--muted-foreground)]">
             {breadcrumb.map((crumb, i) => (
               <React.Fragment key={`${crumb.label}-${i}`}>
-                {i > 0 && <span aria-hidden>/</span>}
+                {i > 0 && <ChevronRight aria-hidden className="size-3 opacity-60" />}
                 {crumb.href ? (
-                  <Link href={crumb.href} className="hover:text-[var(--foreground)]">
+                  <Link href={crumb.href} className="transition-colors hover:text-[var(--foreground)]">
                     {crumb.label}
                   </Link>
                 ) : (
@@ -35,7 +36,7 @@ export function PageHeader({
             ))}
           </nav>
         )}
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="truncate text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h1>
         {description && (
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">{description}</p>
         )}
@@ -61,23 +62,31 @@ export function StatCard({
   tone?: "default" | "success" | "warning" | "danger" | "brand";
   href?: string;
 }) {
-  const toneRing: Record<string, string> = {
-    default: "",
-    success: "border-l-4 border-l-[var(--success)]",
-    warning: "border-l-4 border-l-[var(--warning)]",
-    danger: "border-l-4 border-l-[var(--destructive)]",
-    brand: "border-l-4 border-l-[var(--brand)]",
+  // The tone colours the icon's tile and a thin bar along the top.
+  const toneStyle: Record<string, { bar: string; tile: string }> = {
+    default: { bar: "", tile: "bg-[var(--secondary)] text-[var(--foreground)]/70" },
+    success: { bar: "bg-[var(--success)]", tile: "bg-[var(--success)]/12 text-[var(--success)]" },
+    warning: { bar: "bg-[var(--warning)]", tile: "bg-[var(--warning)]/18 text-[oklch(0.5_0.12_65)]" },
+    danger: { bar: "bg-[var(--destructive)]", tile: "bg-[var(--destructive)]/12 text-[var(--destructive)]" },
+    brand: { bar: "bg-[var(--brand)]", tile: "bg-[var(--brand)]/18 text-[oklch(0.5_0.09_75)]" },
   };
+  const style = toneStyle[tone];
 
   const body = (
-    <Card className={cn("h-full transition-shadow", toneRing[tone], href && "hover:shadow-md")}>
-      <CardContent className="flex items-start justify-between gap-3 p-3 sm:p-4">
+    <Card
+      className={cn(
+        "relative h-full overflow-hidden transition-all duration-200",
+        href && "hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
+      )}
+    >
+      {style.bar && <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1", style.bar)} />}
+      <CardContent className="flex items-start justify-between gap-3 p-3 sm:p-5">
         <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)] sm:text-xs">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted-foreground)] sm:text-xs">
             {label}
           </p>
           {/* Wraps rather than cuts off: a figure is no use as "AED 58,…". */}
-          <p className="tabular mt-1.5 break-words text-xl font-semibold leading-tight sm:text-2xl">
+          <p className="tabular mt-2 break-words text-xl font-bold leading-tight tracking-tight sm:text-[1.65rem]">
             {value}
           </p>
           {sublabel && (
@@ -85,7 +94,11 @@ export function StatCard({
           )}
         </div>
         {/* On a phone the two-up cards need every pixel for the figure. */}
-        {icon && <div className="hidden shrink-0 text-[var(--muted-foreground)] sm:block">{icon}</div>}
+        {icon && (
+          <div className={cn("hidden size-10 shrink-0 items-center justify-center rounded-xl sm:flex [&_svg]:size-5", style.tile)}>
+            {icon}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -136,9 +149,13 @@ export function EmptyState({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border)] px-6 py-12 text-center">
-      {icon && <div className="mb-3 text-[var(--muted-foreground)]">{icon}</div>}
-      <p className="font-medium">{title}</p>
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--input)] bg-[var(--card)]/60 px-6 py-12 text-center">
+      {icon && (
+        <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-[var(--secondary)] text-[var(--muted-foreground)]">
+          {icon}
+        </div>
+      )}
+      <p className="font-semibold">{title}</p>
       {description && (
         <p className="mt-1 max-w-md text-sm text-[var(--muted-foreground)]">
           {description}
