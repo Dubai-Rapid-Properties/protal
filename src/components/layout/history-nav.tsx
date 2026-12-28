@@ -31,12 +31,26 @@ export function HistoryNav() {
   }, [pathname]);
 
   return (
-    <div className="mb-3 flex items-center gap-1 print:hidden">
-      <Button type="button" variant="ghost" size="sm" disabled={!can.back} onClick={() => router.back()}>
+    <div className="mb-4 flex items-center gap-1 print:hidden">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+        disabled={!can.back}
+        onClick={() => router.back()}
+      >
         <ChevronLeft className="size-4" />
         Back
       </Button>
-      <Button type="button" variant="ghost" size="sm" disabled={!can.forward} onClick={() => router.forward()}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+        disabled={!can.forward}
+        onClick={() => router.forward()}
+      >
         Forward
         <ChevronRight className="size-4" />
       </Button>

@@ -6,6 +6,8 @@ const ARTWORK = {
   black: { src: "/logo-black.png", width: 953, height: 506 },
   // White wordmark, only legible on navy, so it always brings its own panel.
   white: { src: "/logo-white.png", width: 1757, height: 933 },
+  // The wordmark with its PORTAL tag, for the portal's own menu.
+  portal: { src: "/logo-portal.png", width: 1000, height: 290 },
 } as const;
 
 /** The company wordmark. */

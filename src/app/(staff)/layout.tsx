@@ -37,9 +37,10 @@ export default async function StaffLayout({
           userName={profile.full_name || profile.email || "User"}
           signOutAction={signOut}
           badges={{ "/notifications": unread }}
+          tone="glass"
         />
       </div>
-      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 print:p-0">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:px-8 lg:py-8 print:p-0">
         <PortalUpdatedNotice />
         {/* An account with alarms off (0045) gets notifications only */}
         {profile.role === "super_admin" && !profile.alarms_off && <AirbnbBlockAlarmBanner />}

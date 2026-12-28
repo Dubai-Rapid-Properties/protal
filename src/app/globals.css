@@ -2,9 +2,8 @@
 
 /* ==========================================================================
    D|R|P design tokens.
-   Brand: deep navy with a muted gold accent. Values mirror the defaults in
-   company_settings (brand_primary_hex / brand_accent_hex) so the palette and
-   the database agree.
+   Brand: deep navy with the D|R|P orange (#F47B49, the logo's star and the
+   website) as the accent. Owner statements keep their own printed colours.
    ========================================================================== */
 
 @theme inline {
@@ -39,14 +38,20 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --shadow-xs: 0 1px 2px 0 oklch(0.24 0.035 265 / 0.05);
+  --shadow-sm: 0 1px 3px 0 oklch(0.24 0.035 265 / 0.06), 0 1px 2px -1px oklch(0.24 0.035 265 / 0.06);
+  --shadow-md: 0 4px 12px -2px oklch(0.24 0.035 265 / 0.08), 0 2px 4px -2px oklch(0.24 0.035 265 / 0.05);
+  --shadow-lg: 0 16px 40px -8px oklch(0.24 0.035 265 / 0.18), 0 4px 12px -4px oklch(0.24 0.035 265 / 0.08);
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
-  --background: oklch(0.99 0.002 250);
+  /* A soft blue-grey canvas so white cards stand out */
+  --background: oklch(0.975 0.004 255);
   --foreground: oklch(0.21 0.03 265);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 0.03 265);
@@ -57,7 +62,7 @@
   --primary: oklch(0.24 0.035 265);
   --primary-foreground: oklch(0.98 0.003 250);
 
-  --secondary: oklch(0.96 0.005 255);
+  --secondary: oklch(0.945 0.008 255);
   --secondary-foreground: oklch(0.24 0.035 265);
   --muted: oklch(0.965 0.004 255);
   --muted-foreground: oklch(0.53 0.02 260);
@@ -65,11 +70,13 @@
   /* Behind the white logo artwork. Not redefined in .dark: stays navy. */
   --logo-surface: oklch(0.24 0.035 265);
 
-  /* Gold #C6A15B */
-  --brand: oklch(0.72 0.09 82);
+  /* D|R|P orange #F47B49 (the logo's star and the website). Navy text on it:
+     white would be too faint. */
+  --brand: #f47b49;
   --brand-foreground: oklch(0.21 0.03 265);
-  --accent: oklch(0.95 0.02 85);
-  --accent-foreground: oklch(0.28 0.04 70);
+  /* A pale peach from the same orange */
+  --accent: oklch(0.96 0.025 45);
+  --accent-foreground: oklch(0.42 0.12 40);
 
   --destructive: oklch(0.58 0.21 27);
   --destructive-foreground: oklch(0.98 0.003 250);
@@ -78,9 +85,11 @@
   --warning: oklch(0.75 0.15 70);
   --warning-foreground: oklch(0.24 0.035 265);
 
-  --border: oklch(0.91 0.005 255);
-  --input: oklch(0.91 0.005 255);
-  --ring: oklch(0.55 0.05 265);
+  --border: oklch(0.915 0.006 255);
+  --input: oklch(0.88 0.008 255);
+  /* The website's darker orange #E0662F, so the focus ring is easy to see */
+  --ring: #e0662f;
+
 }
 
 .dark {
@@ -99,10 +108,10 @@
   --muted: oklch(0.27 0.025 265);
   --muted-foreground: oklch(0.70 0.02 260);
 
-  --brand: oklch(0.76 0.10 82);
+  --brand: #f47b49;
   --brand-foreground: oklch(0.17 0.02 265);
-  --accent: oklch(0.30 0.03 80);
-  --accent-foreground: oklch(0.93 0.03 85);
+  --accent: oklch(0.3 0.05 45);
+  --accent-foreground: oklch(0.93 0.04 45);
 
   --destructive: oklch(0.65 0.20 25);
   --destructive-foreground: oklch(0.98 0.003 250);
@@ -113,7 +122,7 @@
 
   --border: oklch(0.30 0.02 265);
   --input: oklch(0.32 0.02 265);
-  --ring: oklch(0.60 0.04 265);
+  --ring: #f47b49;
 }
 
 @layer base {
@@ -134,9 +143,41 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-      "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background-color: rgb(244 123 73 / 0.25);
+  }
+
+  /*
+   * A soft wash of navy and orange behind everything, fixed to the window (a
+   * fixed layer, as iPhones ignore background-attachment: fixed). The frosted
+   * sidebar picks up its colour.
+   */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(40rem 32rem at 0% 0%, oklch(0.9 0.05 255 / 0.7), transparent 70%),
+      radial-gradient(36rem 28rem at 100% 0%, oklch(0.92 0.06 45 / 0.55), transparent 70%),
+      radial-gradient(40rem 30rem at 15% 100%, oklch(0.93 0.04 50 / 0.45), transparent 70%),
+      var(--background);
+  }
+
+  /* Slim scrollbars inside the app's own scroll areas */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.8 0.01 255) transparent;
   }
 
   /* Tabular figures everywhere money or dates are shown in columns. */
@@ -153,6 +194,9 @@
 
 /* Printed owner statements and invoices: drop the chrome, keep the document. */
 @media print {
+  body::before {
+    display: none;
+  }
   .no-print {
     display: none !important;
   }
@@ -171,4 +215,48 @@
     size: A4;
     margin: 16mm;
   }
+}
+
+/* Frosted glass: the staff sidebar and its phone top bar. */
+.glass-panel {
+  background-color: oklch(1 0 0 / 0.55);
+  border-color: oklch(1 0 0 / 0.7);
+  border-width: 1px;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 0 oklch(1 0 0 / 0.8),
+    0 8px 32px -8px oklch(0.24 0.035 265 / 0.14);
+}
+
+/* The phone's menu drawer opens over a dimmed page: thicker glass reads better. */
+@media (max-width: 1023px) {
+  aside.glass-panel {
+    background-color: oklch(1 0 0 / 0.86);
+  }
+}
+
+/* Without a blur the glass would be see-through: make it solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel {
+    background-color: oklch(0.99 0.003 255 / 0.97);
+  }
+}
+
+/* Dialogs open with a short fade and lift; nothing moves for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-overlay[data-state="open"] {
+    animation: drp-fade-in 150ms ease-out;
+  }
+  .dialog-content[data-state="open"] {
+    animation: drp-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes drp-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes drp-dialog-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(0.98); }
 }

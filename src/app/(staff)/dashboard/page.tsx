@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { PageHeader, StatCard, EmptyState, Money } from "@/components/domain/shared";
-import { ComplianceBadge, MaintenanceStatusBadge } from "@/components/domain/status-badge";
+import { ComplianceBadge, MaintenanceStatusBadge, PriorityBadge } from "@/components/domain/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  ROW_CLICKABLE,
+  ROW_LINK,
 } from "@/components/ui/table";
 import { formatDate, rollingWindow } from "@/lib/dates";
 import { COMPLIANCE_KIND } from "@/lib/labels";
@@ -28,10 +30,17 @@ import { formatAED } from "@/lib/money";
 import { addDays, dubaiToday } from "@/lib/calendar";
 import { summariseStays } from "@/lib/stays-summary";
 import { StayMovements, type Movement } from "./stay-movements";
+import { DashboardBookings } from "./dashboard-bookings";
+import { parseDay, type DashboardBooking } from "@/lib/dashboard-day";
 
 export const metadata = { title: "Dashboard" };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ day?: string }>;
+}) {
+  const params = await searchParams;
   const supabase = await createClient();
   // Rolling window, not calendar month: on the 1st a month-to-date figure
   // is empty and tells the reader nothing.
@@ -45,7 +54,10 @@ export default async function DashboardPage() {
   // The profile check travels in the same batch as the data: RLS already
   // guards every query, so waiting for the profile first would only add a
   // full round trip to the database region.
-  const [profile, unitsResult, complianceResult, ledgerResult, maintenanceResult, staysResult, movementsResult] =
+  // The bookings card shows one day: today, or the one picked (?day=).
+  const day = parseDay(params.day, today);
+
+  const [profile, unitsResult, complianceResult, ledgerResult, maintenanceResult, staysResult, movementsResult, bookingsResult] =
     await Promise.all([
       requireProfile(),
       supabase
@@ -68,10 +80,12 @@ export default async function DashboardPage() {
 
       supabase
         .from("maintenance_requests")
-        .select("id, ticket_number, title, status, priority, reported_at, unit_id")
-        .not("status", "in", "(closed,cancelled,rejected)")
+        .select("id, ticket_number, title, status, priority, reported_at, unit_id, units(unit_number, properties(name))", {
+          count: "exact",
+        })
+        .not("status", "in", "(completed,closed,cancelled,rejected)")
         .order("reported_at", { ascending: false })
-        .limit(5),
+        .limit(8),
 
       // Holiday-home stays touching the last 30 nights: occupancy and income
       // come from the bookings themselves, not from anything posted by hand.
@@ -91,12 +105,38 @@ export default async function DashboardPage() {
         .in("status", ["confirmed", "checked_in", "checked_out"])
         .or(`check_in.in.(${today},${tomorrow}),check_out.in.(${today},${tomorrow})`)
         .order("check_in"),
+
+      // That day's arrivals, departures and stays (the bookings card)
+      supabase
+        .from("bookings")
+        .select("id, booking_number, check_in, check_out, payout_expected_aed, status, guests(full_name), units(unit_number, properties(name))")
+        .in("status", ["tentative", "confirmed", "checked_in", "checked_out"])
+        .lte("check_in", day)
+        .gte("check_out", day)
+        .order("check_in")
+        .limit(500),
     ]);
 
   const units = unitsResult.data ?? [];
   const compliance = complianceResult.data ?? [];
   const ledger = ledgerResult.data ?? [];
   const tickets = can(profile.role, "maintenance.view") ? (maintenanceResult.data ?? []) : [];
+  const openTickets = can(profile.role, "maintenance.view") ? (maintenanceResult.count ?? tickets.length) : 0;
+  const unitName = (u: { unit_number: string; properties: { name: string } | null } | null) =>
+    `${u?.properties?.name ?? ""} ${u?.unit_number ?? ""}`.trim();
+
+  const showBookings = can(profile.role, "bookings.view");
+  const bookingRows: DashboardBooking[] = (bookingsResult.data ?? []).map((b) => ({
+    id: b.id,
+    number: b.booking_number,
+    guest: b.guests?.full_name ?? null,
+    unit: unitName(b.units),
+    checkIn: b.check_in,
+    checkOut: b.check_out,
+    payout: b.payout_expected_aed,
+    status: b.status,
+  }));
+
 
   const totalUnits = units.length;
   const occupied = units.filter((u) => u.status === "occupied_long_term").length;
@@ -202,7 +242,7 @@ export default async function DashboardPage() {
           ) : (
             <StatCard
               label="Open tickets"
-              value={tickets.length}
+              value={openTickets}
               sublabel="Maintenance awaiting action"
               icon={<Wrench className="size-5" />}
             />
@@ -244,6 +284,17 @@ export default async function DashboardPage() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {!housekeeping && showBookings && (
+        <div className="mt-6">
+          <DashboardBookings
+            day={day}
+            today={today}
+            stays={bookingRows}
+            showPayout={can(profile.role, "bookings.revenue")}
+          />
+        </div>
       )}
 
       <div className={housekeeping ? "mt-6" : "mt-6 grid gap-6 lg:grid-cols-2"}>
@@ -308,7 +359,15 @@ export default async function DashboardPage() {
             <CardTitle className="flex items-center gap-2 text-base">
               <Wrench className="size-4" />
               Open maintenance
+              {openTickets > 0 && (
+                <span className="rounded-full bg-[var(--foreground)]/8 px-2 py-0.5 text-xs font-medium tabular">
+                  {openTickets}
+                </span>
+              )}
             </CardTitle>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/maintenance">View all</Link>
+            </Button>
           </CardHeader>
           <CardContent className="p-0">
             {tickets.length === 0 ? (
@@ -329,11 +388,13 @@ export default async function DashboardPage() {
                 </TableHeader>
                 <TableBody>
                   {tickets.map((ticket) => (
-                    <TableRow key={ticket.id}>
+                    <TableRow key={ticket.id} className={ROW_CLICKABLE}>
                       <TableCell>
-                        <p className="break-words font-medium">{ticket.title}</p>
+                        <Link href={`/maintenance/${ticket.id}`} className={`${ROW_LINK} break-words`}>
+                          {ticket.title}
+                        </Link>
                         <p className="text-xs text-[var(--muted-foreground)]">
-                          {ticket.ticket_number}
+                          {[ticket.ticket_number, unitName(ticket.units)].filter(Boolean).join(" · ")}
                           <span className="sm:hidden"> · {formatDate(ticket.reported_at)}</span>
                         </p>
                       </TableCell>
@@ -341,7 +402,12 @@ export default async function DashboardPage() {
                         {formatDate(ticket.reported_at)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <MaintenanceStatusBadge status={ticket.status} />
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {(ticket.priority === "high" || ticket.priority === "emergency") && (
+                            <PriorityBadge value={ticket.priority} />
+                          )}
+                          <MaintenanceStatusBadge status={ticket.status} />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
