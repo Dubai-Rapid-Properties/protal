@@ -5420,6 +5420,48 @@ export type Database = {
           },
         ];
       };
+      website_articles: {
+        Row: {
+          id: string;
+          slug: string;
+          title: string;
+          excerpt: string;
+          body: string;
+          category: string;
+          author: string;
+          image_url: string | null;
+          published_on: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          title: string;
+          excerpt: string;
+          body: string;
+          category?: string;
+          author?: string;
+          image_url?: string | null;
+          published_on?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          slug?: string;
+          title?: string;
+          excerpt?: string;
+          body?: string;
+          category?: string;
+          author?: string;
+          image_url?: string | null;
+          published_on?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       website_news: {
         Row: {
           id: string;

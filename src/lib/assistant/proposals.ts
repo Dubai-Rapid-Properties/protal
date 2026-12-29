@@ -127,6 +127,13 @@ export type Proposal = Base &
         description: string;
         chargeAed: number | null;
       }
+    | {
+        kind: "website_article";
+        title: string;
+        excerpt: string;
+        body: string;
+        category: string | null;
+      }
   );
 
 export type ProposalKind = Proposal["kind"];
@@ -187,6 +194,12 @@ const inputs = {
     category: z.enum(INCIDENT_CATEGORIES as [string, ...string[]]),
     description: text(4000).min(3),
     charge_aed: amount.nullable(),
+  }),
+  propose_website_article: z.object({
+    title: text(200).min(5),
+    excerpt: text(400).min(10),
+    body: text(20000).min(20),
+    category: text(60).nullable(),
   }),
 };
 
@@ -386,6 +399,20 @@ export function toProposal(
         },
       };
     }
+
+    case "propose_website_article": {
+      const v = inputs.propose_website_article.parse(raw);
+      return {
+        proposal: {
+          kind: "website_article",
+          title: v.title,
+          excerpt: v.excerpt,
+          body: v.body,
+          category: v.category,
+          warnings: ["Confirm publishes it on the website for everyone to read: check the wording first."],
+        },
+      };
+    }
   }
 }
 
@@ -463,4 +490,8 @@ export function incidentFields(p: Extract<Proposal, { kind: "incident" }>): Reco
     chargeAed: p.chargeAed === null ? "" : String(p.chargeAed),
     status: "open",
   };
+}
+
+export function articleFields(p: Extract<Proposal, { kind: "website_article" }>): Record<string, string> {
+  return { title: p.title, excerpt: p.excerpt, body: p.body, category: p.category ?? "", image: "", date: "" };
 }

@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/dates";
 import {
   cancelFields,
   incidentFields,
+  articleFields,
   newBookingFields,
   priceFields,
   refundFields,
@@ -24,6 +25,7 @@ import { changeBookingStatus, createBooking, updateBookingPrice, updateBookingSt
 import { createTicket } from "../maintenance/actions";
 import { createRefund } from "../refunds/actions";
 import { createIncident } from "../incidents/actions";
+import { addArticle } from "../website/news/article-actions";
 
 const EXAMPLES = [
   "Seven Palm 1134, Timo Döpker, 23 to 26, 266 a night, paid direct",
@@ -39,6 +41,7 @@ const TITLES: Record<Proposal["kind"], string> = {
   maintenance: "New ticket",
   refund: "New refund claim",
   incident: "Guest incident",
+  website_article: "Website news article",
 };
 
 const aed = (n: number) => `AED ${n.toLocaleString("en-AE", { maximumFractionDigits: 2 })}`;
@@ -100,6 +103,13 @@ function rows(p: Proposal): [string, React.ReactNode][] {
         ["Details", p.description],
         ...(p.chargeAed !== null ? ([["Charge", aed(p.chargeAed)]] as [string, string][]) : []),
       ];
+    case "website_article":
+      return [
+        ["Headline", p.title],
+        ["Summary", p.excerpt],
+        ["Category", p.category ?? "D|R|P News"],
+        ["Article", <span key="body" className="whitespace-pre-line">{p.body}</span>],
+      ];
   }
 }
 
@@ -144,6 +154,11 @@ async function confirm(p: Proposal): Promise<Done> {
       const r = await createIncident(form(incidentFields(p)));
       if (r.error || !r.id) return { ok: false, text: r.error ?? "The incident was not saved." };
       return { ok: true, text: "Incident reported. Add photos on the incident.", href: `/incidents/${r.id}` };
+    }
+    case "website_article": {
+      const r = await addArticle({}, form(articleFields(p)));
+      if (r.error) return { ok: false, text: r.error, href: "/website/news" };
+      return { ok: true, text: r.success ?? "Published.", href: "/website/news" };
     }
   }
 }
@@ -251,7 +266,7 @@ export function AssistantBox({ ready }: { ready: boolean }) {
               send();
             }
           }}
-          placeholder="Type or paste a message: a new booking, a date change, a cancellation, a repair, a refund claim or a guest incident…"
+          placeholder="Type or paste a message: a new booking, a date change, a cancellation, a repair, a refund claim, a guest incident or website news…"
           rows={5}
           maxLength={4000}
           disabled={!ready}
