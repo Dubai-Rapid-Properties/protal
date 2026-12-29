@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { TICKET_CATEGORIES } from "@/lib/labels";
+import { notifyComment } from "@/lib/notify/comments";
 import type { Enums } from "@/lib/db/database.types";
 
 /** `id`: the ticket createTicket made; the form then sends its photos and opens it. */
@@ -129,6 +130,10 @@ export async function changeTicketStatus(
     status_to: status,
     is_internal: internal === "on",
   });
+  // A comment with no change of status: the status change has its own notification (0019).
+  if (note && ticket.status === status) {
+    await notifyComment({ authorId: profile.id, authorName: profile.full_name, note, target: { kind: "ticket", id: ticketId } });
+  }
 
   revalidatePath("/maintenance");
   revalidatePath(`/maintenance/${ticketId}`);

@@ -200,6 +200,29 @@ function toolsFor(role: Role): Tool[] {
       },
     });
   }
+  if (can(role, "website.manage")) {
+    tools.push({
+      name: "propose_website_article",
+      description:
+        "Propose one of D|R|P's own news articles for the D|R|P website's News page (a greeting, an announcement, a market note). " +
+        "Write it in D|R|P's voice, in English: warm, professional, concise. Never invent figures, prices, dates or facts the message does not give.",
+      strict: true,
+      input_schema: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "The headline, 5 to 120 characters." },
+          excerpt: { type: "string", description: "One or two sentences shown under the headline on the News page." },
+          body: {
+            type: "string",
+            description: 'The article: two to six short paragraphs separated by blank lines. A line starting "## " is a section heading. Plain text, no other markdown.',
+          },
+          category: nullable("string", 'A short category such as "D|R|P News" or "Market Insights", or null for "D|R|P News".'),
+        },
+        required: ["title", "excerpt", "body", "category"],
+        additionalProperties: false,
+      },
+    });
+  }
   return tools;
 }
 

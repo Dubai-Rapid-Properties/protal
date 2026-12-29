@@ -5,6 +5,7 @@ import { Callout, EmptyState, PageHeader } from "@/components/domain/shared";
 import { Card } from "@/components/ui/card";
 import { env } from "@/lib/env";
 import { DeleteNewsButton, NewsForm } from "./news-form";
+import { ArticleForm, DeleteArticleButton } from "./article-form";
 
 export const metadata = { title: "Website news" };
 
@@ -14,17 +15,20 @@ export const metadata = { title: "Website news" };
  */
 export default async function WebsiteNewsPage() {
   const supabase = await createClient();
-  const [, { data, error }] = await Promise.all([
+  const [, { data, error }, { data: own }] = await Promise.all([
     requireCapability("website.manage"),
     supabase.from("website_news").select("*").order("published_on", { ascending: false }).order("created_at", { ascending: false }),
+    supabase.from("website_articles").select("id, slug, title, excerpt, category, published_on").order("published_on", { ascending: false }).order("created_at", { ascending: false }),
   ]);
   const news = data ?? [];
+  const articles = own ?? [];
+  const site = env.websiteUrl.replace(/\/+$/, "");
 
   return (
     <>
       <PageHeader
         title="Website news"
-        description={`Articles on ${env.websiteUrl.replace(/^https?:\/\//, "")}/news. Forbes Middle East's and The National's UAE property stories appear there by themselves; add stories from any other publication here.`}
+        description={`Articles on ${env.websiteUrl.replace(/^https?:\/\//, "")}/news. Write D|R|P's own articles, and add stories from other publications; the region's UAE property stories appear there by themselves.`}
       />
       {error && (
         <div className="mb-5">
@@ -33,6 +37,29 @@ export default async function WebsiteNewsPage() {
           </Callout>
         </div>
       )}
+      <div className="mb-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <ArticleForm />
+        <div className="space-y-3">
+          {articles.length === 0 ? (
+            <EmptyState title="No D|R|P articles yet" description="Write one on the left, or ask Ask DRP to write it." icon={<Newspaper className="size-8" />} />
+          ) : (
+            articles.map((a) => (
+              <Card key={a.id} className="flex items-start gap-4 p-4">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+                    {a.category} · {a.published_on}
+                  </p>
+                  <a href={`${site}/magazine/${a.slug}`} target="_blank" rel="noreferrer" className="font-semibold hover:underline">
+                    {a.title}
+                  </a>
+                  <p className="line-clamp-2 text-sm text-[var(--muted-foreground)]">{a.excerpt}</p>
+                </div>
+                <DeleteArticleButton id={a.id} title={a.title} />
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <NewsForm />
         <div className="space-y-3">

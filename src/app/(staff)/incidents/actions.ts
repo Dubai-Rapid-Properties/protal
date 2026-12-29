@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { BUCKETS, storage } from "@/lib/storage";
+import { notifyComment } from "@/lib/notify/comments";
 import {
   INCIDENT_CATEGORIES,
   INCIDENT_STATUSES,
@@ -138,6 +139,9 @@ export async function changeIncidentStatus(
     p_note: note || undefined,
   });
   if (error) return { error: explain(error) };
+  if (note) {
+    await notifyComment({ authorId: profile.id, authorName: profile.full_name, note, target: { kind: "incident", id: incidentId } });
+  }
 
   revalidatePath("/incidents");
   revalidatePath(`/incidents/${incidentId}`);
@@ -167,6 +171,7 @@ export async function addIncidentComment(
     .from("guest_incident_updates")
     .insert({ incident_id: incidentId, author_id: profile.id, note: parsed.data.note });
   if (error) return { error: explain(error) };
+  await notifyComment({ authorId: profile.id, authorName: profile.full_name, note: parsed.data.note, target: { kind: "incident", id: incidentId } });
 
   revalidatePath(`/incidents/${incidentId}`);
   return { success: "Comment added." };
