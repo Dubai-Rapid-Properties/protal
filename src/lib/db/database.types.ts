@@ -14,6 +14,44 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      assistant_messages: {
+        Row: {
+          id: string;
+          user_id: string;
+          message: string;
+          reply: string | null;
+          proposals: Json;
+          outcomes: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          message: string;
+          reply?: string | null;
+          proposals?: Json;
+          outcomes?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          message?: string;
+          reply?: string | null;
+          proposals?: Json;
+          outcomes?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_messages_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_log: {
         Row: {
           id: number;
