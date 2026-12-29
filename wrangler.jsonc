@@ -8,7 +8,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "drp-portal",
-  "main": ".open-next/worker.js",
+  /* worker.ts: the OpenNext build plus the email handler (Airbnb guest counts) */
+  "main": "worker.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {

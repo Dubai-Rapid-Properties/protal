@@ -14,6 +14,36 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      airbnb_guest_counts: {
+        Row: {
+          code: string;
+          adults: number;
+          children: number;
+          infants: number;
+          subject: string | null;
+          received_at: string;
+          applied_at: string | null;
+        };
+        Insert: {
+          code: string;
+          adults: number;
+          children?: number;
+          infants?: number;
+          subject?: string | null;
+          received_at?: string;
+          applied_at?: string | null;
+        };
+        Update: {
+          code?: string;
+          adults?: number;
+          children?: number;
+          infants?: number;
+          subject?: string | null;
+          received_at?: string;
+          applied_at?: string | null;
+        };
+        Relationships: [];
+      };
       assistant_messages: {
         Row: {
           id: string;

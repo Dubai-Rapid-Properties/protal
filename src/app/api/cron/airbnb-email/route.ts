@@ -1,0 +1,80 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import PostalMime from "postal-mime";
+import { createAdminClient } from "@/lib/supabase/server";
+import { plausible, readReservationEmail } from "@/lib/airbnb/reservation-email";
+import { env } from "@/lib/env";
+
+/**
+ * An Airbnb reservation email, forwarded from the host's inbox to the
+ * portal's address (Cloudflare Email Routing -> the Worker's email handler,
+ * worker.ts, which posts the raw message here). Its guest count is kept by
+ * confirmation code (airbnb_guest_counts, 0088) and written to the stay; a
+ * stay the calendar feed has not brought in yet takes it when it arrives.
+ *
+ * Only the guest count is taken from an email: dates and money keep coming
+ * from the calendar feed and the earnings file.
+ *
+ * Authenticated by CRON_SECRET, like the scheduled endpoints.
+ */
+export const dynamic = "force-dynamic";
+
+function authorised(request: NextRequest): boolean {
+  const secret = env.cronSecret;
+  if (!secret) return false;
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export async function POST(request: NextRequest) {
+  if (!env.cronSecret) {
+    return NextResponse.json({ ok: false, error: "CRON_SECRET is not configured" }, { status: 503 });
+  }
+  if (!authorised(request)) return new NextResponse("Unauthorized", { status: 401 });
+
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength === 0 || raw.byteLength > 5_000_000) {
+    return NextResponse.json({ ok: false, error: "empty or too large" }, { status: 400 });
+  }
+  const email = await PostalMime.parse(raw);
+  const from = email.from?.address ?? "";
+  if (!/(^|[.@])airbnb\.com$/i.test(from)) {
+    return NextResponse.json({ ok: true, skipped: `not from Airbnb (${from || "no sender"})` });
+  }
+
+  const count = readReservationEmail({ subject: email.subject, text: email.text, html: email.html });
+  if (!count) return NextResponse.json({ ok: true, skipped: "no confirmation code and guest count" });
+  if (!plausible(count)) return NextResponse.json({ ok: true, skipped: "guest count out of range", count });
+
+  const admin = createAdminClient();
+  const { error: keepError } = await admin.from("airbnb_guest_counts").upsert({
+    code: count.code,
+    adults: count.adults,
+    children: count.children,
+    infants: count.infants,
+    subject: (email.subject ?? "").slice(0, 300) || null,
+    received_at: new Date().toISOString(),
+    applied_at: null,
+  });
+  if (keepError) return NextResponse.json({ ok: false, error: keepError.message }, { status: 500 });
+
+  // The email is the latest word (an altered reservation changes the count),
+  // so it is written over what the stay has.
+  const { data: stays, error } = await admin
+    .from("bookings")
+    .update({
+      adults: count.adults,
+      children: count.children,
+      infants: count.infants,
+      guest_count_known: true,
+    })
+    .eq("channel", "airbnb")
+    .eq("external_booking_id", count.code)
+    .select("id");
+  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (stays?.length) {
+    await admin.from("airbnb_guest_counts").update({ applied_at: new Date().toISOString() }).eq("code", count.code);
+  }
+  return NextResponse.json({ ok: true, ...count, stays: stays?.length ?? 0 });
+}
