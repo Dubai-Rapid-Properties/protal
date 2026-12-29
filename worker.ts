@@ -2,9 +2,10 @@
  * The Worker's entry (wrangler.jsonc "main"): the portal as OpenNext builds it,
  * plus an email handler.
  *
- * Cloudflare Email Routing sends the portal's inbound address here (set up in
- * the Cloudflare dashboard: Email -> Email Routing -> a custom address whose
- * action is "Send to a Worker", drp-portal). The host's inbox forwards
+ * Email reaches it at the Worker's workers.dev address,
+ * drp-portal@office-34f.workers.dev (Workers & Pages -> drp-portal -> Settings
+ * -> Trigger events -> Email triggers). Email Routing on the domain is not
+ * used: it would take over the MX records that Google Workspace needs. The host's inbox forwards
  * Airbnb's reservation emails to that address; each one is posted to
  * /api/cron/airbnb-email, which takes the guest count from it.
  *
@@ -48,7 +49,9 @@ const worker = {
   async email(message: InboundEmail, env: Env, ctx: Context) {
     if (!fromAirbnb(message.headers.get("from"))) {
       if (env.INBOUND_FORWARD_TO) await message.forward(env.INBOUND_FORWARD_TO);
-      else console.log(`inbound email from ${message.from} dropped: not from Airbnb`);
+      // Logged with its subject: Gmail's "Forwarding Confirmation" carries the
+      // code that confirms this address as a forwarding destination.
+      else console.log(`inbound email from ${message.from} dropped (not from Airbnb): ${message.headers.get("subject") ?? ""}`);
       return;
     }
     if (!env.CRON_SECRET) {
