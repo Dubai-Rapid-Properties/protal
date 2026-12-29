@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/session";
 import { isStaff } from "@/lib/auth/rbac";
+import { notifyComment } from "@/lib/notify/comments";
 
 export type NoteState = { error?: string; ok?: number };
 
@@ -40,6 +41,7 @@ export async function addTicketNote(
       error: error.code === "42501" ? "You cannot add notes to this ticket." : error.message,
     };
   }
+  await notifyComment({ authorId: profile.id, authorName: profile.full_name, note: parsed.data.note, target: { kind: "ticket", id: ticketId } });
 
   revalidatePath(`/maintenance/${ticketId}`);
   revalidatePath(`/portal/owner/maintenance/${ticketId}`);

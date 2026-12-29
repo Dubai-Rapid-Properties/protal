@@ -3072,6 +3072,7 @@ export type Database = {
           ticket_id: string | null;
           refund_id: string | null;
           statement_id: string | null;
+          incident_id: string | null;
         };
         Insert: {
           id?: string;
@@ -3088,6 +3089,7 @@ export type Database = {
           ticket_id?: string | null;
           refund_id?: string | null;
           statement_id?: string | null;
+          incident_id?: string | null;
         };
         Update: {
           id?: string;
@@ -3104,6 +3106,7 @@ export type Database = {
           ticket_id?: string | null;
           refund_id?: string | null;
           statement_id?: string | null;
+          incident_id?: string | null;
         };
         Relationships: [
           {
