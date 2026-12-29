@@ -31,6 +31,7 @@ import { addDays, dubaiToday } from "@/lib/calendar";
 import { summariseStays } from "@/lib/stays-summary";
 import { StayMovements, type Movement } from "./stay-movements";
 import { DashboardBookings } from "./dashboard-bookings";
+import { GuestsMissing } from "./guests-missing";
 import { parseDay, type DashboardBooking } from "@/lib/dashboard-day";
 
 export const metadata = { title: "Dashboard" };
@@ -296,6 +297,8 @@ export default async function DashboardPage({
           />
         </div>
       )}
+
+      {!housekeeping && can(profile.role, "bookings.manage") && <GuestsMissing today={today} />}
 
       <div className={housekeeping ? "mt-6" : "mt-6 grid gap-6 lg:grid-cols-2"}>
         {!housekeeping && (

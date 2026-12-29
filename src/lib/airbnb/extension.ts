@@ -421,6 +421,104 @@ function airbnbScript(adminUrl: string): string {
     next();
   }
 
+  // Guests: a reservation's page (its address carries the confirmation code) sends its adults,
+  // children and infants to the portal on its own, once per reservation, as soon as they are on screen.
+  var GUESTS_KEY = "drp-guests-walk";
+  var guestsSent = {};
+  var guestTimer = null;
+  function codeInPath() {
+    var m = (location.pathname + location.search).match(/\\b(HM[A-Z0-9]{8})\\b/);
+    return m ? m[1] : null;
+  }
+  function guestState() {
+    try { return JSON.parse(sessionStorage.getItem(GUESTS_KEY) || "null"); } catch (e) { return null; }
+  }
+  function saveGuestState(state) {
+    try {
+      if (state) sessionStorage.setItem(GUESTS_KEY, JSON.stringify(state));
+      else sessionStorage.removeItem(GUESTS_KEY);
+    } catch (e) {}
+  }
+  function guestText() { return String(document.body.innerText || "").slice(0, 60000); }
+  function sendGuests(code, done) {
+    try {
+      chrome.runtime.sendMessage({ guests: { u: location.href, t: guestText() } }, function (res) {
+        done(chrome.runtime.lastError || !res ? { status: "error", message: RELOAD } : res);
+      });
+    } catch (e) {
+      done({ status: "error", message: isStale(e) ? RELOAD : String(e && e.message) });
+    }
+  }
+  function guestLine(res) {
+    if (res.status === "saved") return "guests saved: " + res.guests + " on " + res.stays.join(", ");
+    if (res.status === "unchanged") return "guests already in the portal: " + res.guests;
+    if (res.status === "waiting") return res.guests + " kept for " + res.code + ": the stay is not in the portal yet";
+    return res.message || "guests not saved";
+  }
+  function scheduleGuests() {
+    var code = codeInPath();
+    if (!code || guestsSent[code] || guestTimer || guestState()) return;
+    guestTimer = setTimeout(function () {
+      guestTimer = null;
+      var now = codeInPath();
+      if (!now || guestsSent[now] || !/\\b\\d{1,2}\\s+adults?\\b/i.test(guestText())) return;
+      guestsSent[now] = true;
+      sendGuests(now, function (res) {
+        if (res.status === "signin" || res.status === "error") guestsSent[now] = false;
+        if (res.status !== "skipped") note(guestLine(res), res.status === "signin" || res.status === "error");
+      });
+    }, 2500);
+  }
+
+  // "Fill missing guest counts": the portal lists the upcoming Airbnb stays with no guests; each
+  // reservation is opened in turn in this tab, its guests sent, and the results listed at the end.
+  function startGuests() {
+    note("asking the portal which stays have no guests…", false, true);
+    try {
+      chrome.runtime.sendMessage({ guestList: true }, function (res) {
+        if (chrome.runtime.lastError || !res) return note(RELOAD, true, true);
+        if (res.status !== "list") return note(res.message || "the portal did not answer.", true, true);
+        if (!res.codes.length) return note("every upcoming Airbnb stay has its guests.", false, true);
+        saveGuestState({ codes: res.codes, i: 0, saved: 0, results: [] });
+        openGuest();
+      });
+    } catch (e) {
+      note(isStale(e) ? RELOAD : String(e && e.message), true, true);
+    }
+  }
+  function openGuest() {
+    var state = guestState();
+    location.assign(location.origin + "/hosting/reservations/details/" + state.codes[state.i]);
+  }
+  function stopGuests(why) {
+    saveGuestState(null);
+    note(why || "stopped filling guest counts.", true, true);
+  }
+  function guestStep() {
+    var state = guestState();
+    if (!state) return;
+    var code = state.codes[state.i];
+    if (codeInPath() !== code) return stopGuests("stopped filling guest counts: another page was opened.");
+    note("filling guest counts: " + (state.i + 1) + " of " + state.codes.length + ", " + code + "…", false, true);
+    var tries = 0;
+    (function wait() {
+      if (!/\\b\\d{1,2}\\s+adults?\\b/i.test(guestText()) && ++tries < 25) return setTimeout(wait, 1000);
+      sendGuests(code, function (res) {
+        var now = guestState();
+        if (!now) return;
+        if (res.status === "signin") return stopGuests(res.message);
+        if (res.status === "saved") now.saved++;
+        if (res.status !== "saved" && res.status !== "unchanged") now.results.push(code + ": " + (res.status === "skipped" ? "no guest count on its page" : guestLine(res)));
+        guestsSent[code] = true;
+        now.i++;
+        saveGuestState(now);
+        if (now.i < now.codes.length) return setTimeout(openGuest, 800);
+        saveGuestState(null);
+        note("guests saved on " + now.saved + " of " + now.codes.length + " stays." + (now.results.length ? "\\n• " + now.results.join("\\n• ") : ""), false, true);
+      });
+    })();
+  }
+
   function sendReservation() {
     try {
       open("/bookings/from-airbnb", { u: location.href, t: String(document.body.innerText || "").slice(0, 60000) });
@@ -461,6 +559,7 @@ function airbnbScript(adminUrl: string): string {
     "<button data-do='listing'>Import listing<small>Details and photos, or prices from Pricing / Calendar</small></button>" +
     "<button data-do='reservation'>Send reservation<small>Guest, dates and payout</small></button>" +
     "<button data-do='all'>Sync all listings<small>Every listing's prices, one after the other</small></button>" +
+    "<button data-do='guests'>Fill missing guest counts<small>Opens each upcoming stay with no guests and saves them</small></button>" +
     "<button data-do='photos'>Copy all photos<small>Every listing's photos to the Holiday Homes website</small></button>" +
     "<button data-do='auto' class='hide'></button>" +
     "<button data-do='hide' class='hide'>Hide this button on this page</button>" +
@@ -486,10 +585,12 @@ function airbnbScript(adminUrl: string): string {
   }
   showAuto();
   var allItem = root.querySelector("button[data-do='all']");
+  var guestsItem = root.querySelector("button[data-do='guests']");
   function toggle(show) {
     menu.hidden = show === undefined ? !menu.hidden : !show;
     if (!menu.hidden) noteBox.hidden = true;
     allItem.firstChild.textContent = walking() ? "Stop syncing all listings" : "Sync all listings";
+    guestsItem.firstChild.textContent = guestState() ? "Stop filling guest counts" : "Fill missing guest counts";
     var items = menu.querySelectorAll("button[data-do='listing'], button[data-do='reservation']");
     var suggested = isReservation() ? "reservation" : "listing";
     for (var i = 0; i < items.length; i++) items[i].classList.toggle("hint", items[i].getAttribute("data-do") === suggested);
@@ -504,6 +605,10 @@ function airbnbScript(adminUrl: string): string {
     else if (what === "reservation") sendReservation();
     else if (what === "hide") host.remove();
     else if (what === "photos") copyAllPhotos();
+    else if (what === "guests") {
+      if (guestState()) stopGuests();
+      else startGuests();
+    }
     else if (what === "all") {
       if (walking()) stopWalk();
       else startWalk();
@@ -530,9 +635,16 @@ function airbnbScript(adminUrl: string): string {
   document.documentElement.appendChild(host);
 
   // Airbnb changes pages without loading them, and fills prices in as they arrive.
-  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  if (walking()) walkStep();
-  else schedule();
+  new MutationObserver(function () {
+    schedule();
+    scheduleGuests();
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  if (guestState()) guestStep();
+  else if (walking()) walkStep();
+  else {
+    schedule();
+    scheduleGuests();
+  }
 })();
 `;
 }
@@ -578,6 +690,29 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   })
     .then(function (res) {
       if (res.type === "opaqueredirect") return { status: "signin", message: "Sign in to the D|R|P portal in this browser to copy photos." };
+      return res.json().catch(function () {
+        return { status: "error", message: "The portal answered HTTP " + res.status + "." };
+      });
+    })
+    .catch(function () {
+      return { status: "error", message: "The portal could not be reached." };
+    })
+    .then(reply);
+  return true;
+});
+
+// Guests: a reservation page's guests, and the list of stays still without them.
+chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+  if (!msg || (!msg.guests && !msg.guestList)) return;
+  fetch(PORTAL + "/bookings/from-airbnb/guests", msg.guests ? {
+    method: "POST",
+    credentials: "include",
+    redirect: "manual",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(msg.guests),
+  } : { credentials: "include", redirect: "manual", cache: "no-store" })
+    .then(function (res) {
+      if (res.type === "opaqueredirect") return { status: "signin", message: "Sign in to the D|R|P portal in this browser to save guests." };
       return res.json().catch(function () {
         return { status: "error", message: "The portal answered HTTP " + res.status + "." };
       });
@@ -648,6 +783,13 @@ Copy all photos (in the button's menu, on the Calendar in Month view): reads
 every listing's page and copies its photos, in Airbnb's order, to the unit's
 gallery on the Holiday Homes website (photos added in the portal stay, after
 them). Leave the tab open until the results are listed.
+
+Guests: open a reservation on Airbnb (its details, whose address ends in the
+HM... code) and the extension saves its adults, children and infants on the
+stay with that code, with a note at the bottom right. "Fill missing guest
+counts" in the button's menu opens every upcoming Airbnb stay that has no
+guests in the portal, one after the other, and saves them. Leave the tab alone
+until the results are listed.
 
 Update: download the extension again from the portal's Import from Airbnb page,
 replace this folder's files, and click the reload arrow on chrome://extensions.
