@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       toChange.map((s) => s.id)
     );
   if (updateError) return answer({ status: "error", message: updateError.message }, 500);
-  revalidatePath("/dashboard");
+  revalidatePath("/bookings/guests-missing");
   for (const s of toChange) revalidatePath(`/bookings/${s.id}`);
   return answer({ status: "saved", code: count.code, guests, stays: names });
 }

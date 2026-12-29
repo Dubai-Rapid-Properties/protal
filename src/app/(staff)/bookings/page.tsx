@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BedDouble, Bookmark, CalendarDays, ChevronLeft, ChevronRight, LogIn, LogOut, Plus, Search, Upload } from "lucide-react";
+import { BedDouble, Bookmark, CalendarDays, ChevronLeft, ChevronRight, LogIn, LogOut, Plus, Search, Upload, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireCapability } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
@@ -180,6 +180,14 @@ export default async function BookingsPage({
         actions={
           <>
             <ExportButton rows={exportRows} filename="drp-bookings" />
+            {canManage && (
+              <Button asChild variant="outline">
+                <Link href="/bookings/guests-missing">
+                  <Users className="size-4" />
+                  Guests missing
+                </Link>
+              </Button>
+            )}
             {canManage && (
               <Button asChild variant="outline">
                 <Link href="/bookings/from-airbnb">

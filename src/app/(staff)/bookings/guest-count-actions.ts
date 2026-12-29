@@ -21,7 +21,7 @@ const schema = z
   .refine((v) => v.adults + v.children > 0, { message: "At least one guest." });
 
 /**
- * The number of guests on a stay, from the dashboard's "Guests missing" list.
+ * The number of guests on a stay, from the "Guests missing" page.
  * Unlike Edit stay it works on stays synced from a calendar: only the count
  * changes, never the dates the feed owns.
  */
@@ -41,7 +41,7 @@ export async function setGuestCount(_prev: GuestCountState, formData: FormData):
   if (error) return { error: error.message };
   if (!data?.length) return { error: "This booking could not be changed." };
 
-  revalidatePath("/dashboard");
+  revalidatePath("/bookings/guests-missing");
   revalidatePath(`/bookings/${bookingId}`);
   return { success: "Saved" };
 }

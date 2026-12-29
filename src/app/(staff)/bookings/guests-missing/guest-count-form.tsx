@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { setGuestCount, type GuestCountState } from "../bookings/guest-count-actions";
+import { setGuestCount, type GuestCountState } from "../guest-count-actions";
 
 const field =
   "h-8 w-14 rounded-md border border-[var(--input)] bg-transparent px-2 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
