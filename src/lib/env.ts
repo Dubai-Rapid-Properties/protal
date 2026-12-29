@@ -55,6 +55,8 @@ export const env = {
   // Shared secret for the scheduled endpoints (/api/cron/*). The scheduler
   // (Supabase pg_cron) sends it as "Authorization: Bearer <secret>".
   cronSecret: optional("CRON_SECRET"),
+  /** Cloudflare secret, also in the Gmail Apps Script (scripts/airbnb-email.gs) that posts Airbnb emails. */
+  airbnbEmailSecret: optional("AIRBNB_EMAIL_SECRET"),
 
   // The operations inbox: reminded every two hours to contact the owner about a
   // new repair or complaint until the ticket is marked "Owner contacted" (0065).

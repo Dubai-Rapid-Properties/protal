@@ -6,30 +6,32 @@ import { plausible, readReservationEmail } from "@/lib/airbnb/reservation-email"
 import { env } from "@/lib/env";
 
 /**
- * An Airbnb reservation email, forwarded from the host's inbox to the
- * portal's address (Cloudflare Email Routing -> the Worker's email handler,
- * worker.ts, which posts the raw message here). Its guest count is kept by
+ * An Airbnb reservation email, posted here raw by the Gmail Apps Script in
+ * the inbox Airbnb writes to (scripts/airbnb-email.gs), or by the Worker's
+ * email handler (worker.ts). Its guest count is kept by
  * confirmation code (airbnb_guest_counts, 0088) and written to the stay; a
  * stay the calendar feed has not brought in yet takes it when it arrives.
  *
  * Only the guest count is taken from an email: dates and money keep coming
  * from the calendar feed and the earnings file.
  *
- * Authenticated by CRON_SECRET, like the scheduled endpoints.
+ * Authenticated by AIRBNB_EMAIL_SECRET or CRON_SECRET.
  */
 export const dynamic = "force-dynamic";
 
+/** CRON_SECRET (the Worker's email handler) or AIRBNB_EMAIL_SECRET (the Gmail script). */
 function authorised(request: NextRequest): boolean {
-  const secret = env.cronSecret;
-  if (!secret) return false;
   const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  return [env.cronSecret, env.airbnbEmailSecret].some((secret) => {
+    if (!secret) return false;
+    const expected = Buffer.from(`Bearer ${secret}`);
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
 }
 
 export async function POST(request: NextRequest) {
-  if (!env.cronSecret) {
-    return NextResponse.json({ ok: false, error: "CRON_SECRET is not configured" }, { status: 503 });
+  if (!env.cronSecret && !env.airbnbEmailSecret) {
+    return NextResponse.json({ ok: false, error: "no secret is configured" }, { status: 503 });
   }
   if (!authorised(request)) return new NextResponse("Unauthorized", { status: 401 });
 

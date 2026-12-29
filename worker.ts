@@ -2,11 +2,11 @@
  * The Worker's entry (wrangler.jsonc "main"): the portal as OpenNext builds it,
  * plus an email handler.
  *
- * Email reaches it at the Worker's workers.dev address,
- * drp-portal@office-34f.workers.dev (Workers & Pages -> drp-portal -> Settings
- * -> Trigger events -> Email triggers). Email Routing on the domain is not
- * used: it would take over the MX records that Google Workspace needs. The host's inbox forwards
- * Airbnb's reservation emails to that address; each one is posted to
+ * Not in use yet: Email Routing on dubairapidproperties.com would take over
+ * the MX records Google Workspace needs, and the Worker's workers.dev email
+ * address is not offered on this account. Airbnb's emails reach the portal
+ * through the Gmail script instead (scripts/airbnb-email.gs). Should mail be
+ * routed to this Worker later, each Airbnb email is posted to
  * /api/cron/airbnb-email, which takes the guest count from it.
  *
  * Anything else that arrives (Gmail's "confirm forwarding" email, say) is
