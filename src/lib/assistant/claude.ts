@@ -23,9 +23,9 @@ import {
  * proposals go to the page for staff to confirm. Nothing is written here.
  */
 
-// Claude Opus 5.6: the date, unit and money reading here is worth the most
-// capable model; a message costs about two US cents.
-const MODEL = "claude-opus-5-6";
+// Claude Sonnet 5.6: reads bookings, repairs and refunds from a message well
+// at about half Opus's price (around one US cent a message).
+const MODEL = "claude-sonnet-5-6";
 const MAX_TURNS = 5;
 
 export interface AssistantAnswer {
