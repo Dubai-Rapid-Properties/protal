@@ -18,6 +18,7 @@ import {
   type Proposal,
 } from "@/lib/assistant/proposals";
 import { INCIDENT_CATEGORY, MAINTENANCE_CATEGORY } from "@/lib/labels";
+import { Dictation } from "./dictation";
 import { askAssistant, recordAssistantOutcome, type AskResult } from "./actions";
 import { changeBookingStatus, createBooking, updateBookingPrice, updateBookingStay } from "../bookings/actions";
 import { createTicket } from "../maintenance/actions";
@@ -221,6 +222,10 @@ function ProposalCard({ proposal, logId }: { proposal: Proposal; logId?: string 
 
 export function AssistantBox({ ready }: { ready: boolean }) {
   const [message, setMessage] = React.useState("");
+  const messageRef = React.useRef(message);
+  React.useEffect(() => {
+    messageRef.current = message;
+  }, [message]);
   const [answer, setAnswer] = React.useState<AskResult | null>(null);
   const [round, setRound] = React.useState(0);
   const [pending, start] = React.useTransition();
@@ -256,10 +261,13 @@ export function AssistantBox({ ready }: { ready: boolean }) {
           <p className="text-xs text-[var(--muted-foreground)]">
             Ask DRP only suggests. Nothing is saved until you press Confirm.
           </p>
-          <Button variant="brand" onClick={send} disabled={!ready || pending || message.trim().length < 2}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Dictation base={() => messageRef.current} onText={setMessage} disabled={!ready || pending} />
+            <Button variant="brand" onClick={send} disabled={!ready || pending || message.trim().length < 2}>
             {pending ? <Loader2 className="animate-spin" /> : <Send />}
             {pending ? "Reading…" : "Send"}
-          </Button>
+            </Button>
+          </div>
         </div>
       </div>
 

@@ -12,7 +12,7 @@ export default async function AssistantPage() {
     <>
       <PageHeader
         title="Ask DRP"
-        description="Describe what happened in a message, in English or Sinhala. Ask DRP fills it in; you check it and confirm."
+        description="Type or speak what happened. Ask DRP fills it in; you check it and confirm."
       />
       {!ready && (
         <p className="mx-auto mb-5 max-w-3xl rounded-xl bg-[var(--warning)]/15 p-3 text-sm">
