@@ -9,6 +9,9 @@ import { GuestCountForm } from "./guest-count-form";
 
 export const metadata = { title: "Guests missing" };
 
+/** Airbnb host pages on the site where the team is signed in (airbnb.com sends Dubai to airbnb.ae, signed out). */
+const AIRBNB_HOST = "https://www.airbnb.co.uk";
+
 /** Stays arriving within this many days are marked as soon. */
 const SOON_DAYS = 14;
 
@@ -67,7 +70,7 @@ export default async function GuestsMissingPage() {
                     </div>
                     {code && (
                       <a
-                        href={`https://www.airbnb.com/hosting/reservations/details/${code}`}
+                        href={`${AIRBNB_HOST}/hosting/reservations/details/${code}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm font-medium text-[var(--primary)] hover:underline"
