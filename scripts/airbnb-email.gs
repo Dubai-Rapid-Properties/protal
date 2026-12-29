@@ -22,6 +22,7 @@ var QUERY = 'from:airbnb.com newer_than:3d -label:"' + LABEL + '" ' +
 function sendAirbnbEmails() {
   var secret = PropertiesService.getScriptProperties().getProperty("AIRBNB_EMAIL_SECRET");
   if (!secret) throw new Error("Script property AIRBNB_EMAIL_SECRET is not set");
+  secret = secret.trim();
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
 
   GmailApp.search(QUERY, 0, 50).forEach(function (thread) {
