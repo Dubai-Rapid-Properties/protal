@@ -71,7 +71,7 @@ export const env = {
   // those endpoints refuse every request; the read-only ones stay public.
   websiteApiKey: optional("WEBSITE_API_KEY"),
 
-  // Anthropic API key for "Ask Claude" (/assistant): staff describe a booking,
+  // Anthropic API key for "Ask DRP" (/assistant): staff describe a booking,
   // a date change, a ticket, a refund claim or an incident in a message and
   // confirm what Claude proposes. A Cloudflare secret, never in wrangler.jsonc.
   // Unset: the page says the assistant is not set up.
