@@ -71,6 +71,12 @@ export const env = {
   // those endpoints refuse every request; the read-only ones stay public.
   websiteApiKey: optional("WEBSITE_API_KEY"),
 
+  // Anthropic API key for "Ask Claude" (/assistant): staff describe a booking,
+  // a date change, a ticket, a refund claim or an incident in a message and
+  // confirm what Claude proposes. A Cloudflare secret, never in wrangler.jsonc.
+  // Unset: the page says the assistant is not set up.
+  anthropicApiKey: optional("ANTHROPIC_API_KEY"),
+
   // The D|R|P website builds its Buy / Rent pages from /api/public/listings.
   // How to start a website rebuild: a deploy hook URL (Vercel, Cloudflare
   // Workers Builds), or the website repo's GitHub dispatch URL
