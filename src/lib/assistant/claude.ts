@@ -17,7 +17,7 @@ import {
 } from "./proposals";
 
 /**
- * "Ask Claude": one staff message in, proposals out. Claude may look
+ * "Ask DRP" (Claude underneath): one staff message in, proposals out. Claude may look
  * bookings up (read only, as the signed-in user, so Row Level Security
  * applies) and then calls a propose_* tool; the loop stops there and the
  * proposals go to the page for staff to confirm. Nothing is written here.
@@ -204,7 +204,7 @@ function toolsFor(role: Role): Tool[] {
 }
 
 function systemPrompt(units: UnitRef[]): string {
-  return `You are the assistant inside the D|R|P Dubai Rapid Properties staff portal (holiday homes and rentals in Dubai). Staff write to you in English, Sinhala or a mix, often pasting WhatsApp messages. You turn a message into proposals with the propose_* tools. Staff see each proposal and press Confirm; you never change anything yourself.
+  return `You are Ask DRP, the assistant inside the D|R|P Dubai Rapid Properties staff portal (holiday homes and rentals in Dubai). Staff write to you in English, Sinhala or a mix, often pasting WhatsApp messages. You turn a message into proposals with the propose_* tools. Staff see each proposal and press Confirm; you never change anything yourself.
 
 How to work:
 - Use only the tools available; if the message asks for something they cannot do, say so in one short sentence.
@@ -322,9 +322,9 @@ async function findBookings(
 
 function friendly(error: unknown): string {
   if (error instanceof Anthropic.AuthenticationError) return "The Anthropic API key is not valid. Check ANTHROPIC_API_KEY.";
-  if (error instanceof Anthropic.RateLimitError) return "Claude is busy right now. Try again in a minute.";
-  if (error instanceof Anthropic.APIConnectionError) return "Could not reach Claude. Try again.";
-  if (error instanceof Anthropic.APIError) return `Claude could not answer (${error.status ?? "error"}). Try again.`;
+  if (error instanceof Anthropic.RateLimitError) return "Ask DRP is busy right now. Try again in a minute.";
+  if (error instanceof Anthropic.APIConnectionError) return "Could not reach Ask DRP. Try again.";
+  if (error instanceof Anthropic.APIError) return `Ask DRP could not answer (${error.status ?? "error"}). Try again.`;
   return "Something went wrong. Try again.";
 }
 
@@ -381,11 +381,11 @@ export async function askClaude(
 
       if (response.stop_reason === "end_turn") return { reply, proposals: [] };
       if (response.stop_reason === "refusal") {
-        return { reply: null, proposals: [], error: "Claude would not handle this message." };
+        return { reply: null, proposals: [], error: "Ask DRP would not handle this message." };
       }
       if (response.stop_reason !== "tool_use") {
         // max_tokens, schema_enforcement_failed: nothing in it can be used.
-        return { reply: null, proposals: [], error: "Claude could not finish. Try again, or shorten the message." };
+        return { reply: null, proposals: [], error: "Ask DRP could not finish. Try again, or shorten the message." };
       }
 
       const calls = response.content.filter(
@@ -424,7 +424,7 @@ export async function askClaude(
       messages.push({ role: "assistant", content: response.content });
       messages.push({ role: "user", content: results });
     }
-    return { reply: null, proposals: [], error: "Claude took too many steps. Write the request more simply." };
+    return { reply: null, proposals: [], error: "Ask DRP took too many steps. Write the request more simply." };
   } catch (error) {
     console.error("assistant:", error);
     return { reply: null, proposals: [], error: friendly(error) };

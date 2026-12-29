@@ -30,7 +30,7 @@ export const STAFF_NAV: NavSection[] = [
     label: "Overview",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", capability: "units.view" },
-      { label: "Ask Claude", href: "/assistant", icon: "Sparkles", capability: "units.view" },
+      { label: "Ask DRP", href: "/assistant", icon: "Sparkles", capability: "units.view" },
       { label: "Notifications", href: "/notifications", icon: "Bell", capability: "units.view" },
       { label: "Compliance", href: "/compliance", icon: "ShieldCheck", capability: "compliance.view" },
     ],

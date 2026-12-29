@@ -254,7 +254,7 @@ export function AssistantBox({ ready }: { ready: boolean }) {
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-[var(--muted-foreground)]">
-            Claude only suggests. Nothing is saved until you press Confirm.
+            Ask DRP only suggests. Nothing is saved until you press Confirm.
           </p>
           <Button variant="brand" onClick={send} disabled={!ready || pending || message.trim().length < 2}>
             {pending ? <Loader2 className="animate-spin" /> : <Send />}
