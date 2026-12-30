@@ -126,6 +126,66 @@ function toolsFor(role: Role): Tool[] {
       }
     );
   }
+  if (manage) {
+    const booking = { type: "string", description: "Booking reference from find_bookings, e.g. B1." };
+    const clock = (what: string) => nullable("string", `HH:MM (24-hour) ${what}, or null for the standard time.`);
+    tools.push(
+      {
+        name: "propose_move_booking",
+        description:
+          "Propose moving a stay to another unit: the guest stays in a different unit than the booking says. The calendar hold, the turnover clean and the owner's income follow it.",
+        strict: true,
+        input_schema: {
+          type: "object",
+          properties: { booking, unit: { type: "string", description: "The unit it moves to, from the unit list." } },
+          required: ["booking", "unit"],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: "propose_block_dates",
+        description:
+          "Propose blocking a unit's dates so it cannot be booked: an owner stay, maintenance, or blocked for another reason. The end date is the first free day.",
+        strict: true,
+        input_schema: {
+          type: "object",
+          properties: {
+            unit: { type: "string", description: "Unit reference from the unit list." },
+            reason: { type: "string", enum: ["owner_stay", "maintenance", "blocked"] },
+            start_date: { type: "string", description: "YYYY-MM-DD, the first blocked day." },
+            end_date: { type: "string", description: "YYYY-MM-DD, the first free day after the block." },
+            note: nullable("string", "A short note, or null."),
+          },
+          required: ["unit", "reason", "start_date", "end_date", "note"],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: "propose_stay_times",
+        description:
+          "Propose an early check-in or a late check-out agreed with the guest (standard: check-in 15:00, check-out 12:00). Give both times: the one not mentioned stays as find_bookings shows it, or null.",
+        strict: true,
+        input_schema: {
+          type: "object",
+          properties: { booking, check_in_time: clock("check-in"), check_out_time: clock("check-out") },
+          required: ["booking", "check_in_time", "check_out_time"],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: "propose_special_requests",
+        description:
+          "Propose the guest's special requests for a stay (a crib, spare sheets, airport pick-up ...). This replaces the stay's requests: include the earlier ones that still stand. Housekeeping is alerted the day before check-in.",
+        strict: true,
+        input_schema: {
+          type: "object",
+          properties: { booking, requests: nullable("string", "All the requests, in English, or null to remove them.") },
+          required: ["booking", "requests"],
+          additionalProperties: false,
+        },
+      }
+    );
+  }
   if (can(role, "maintenance.raise")) {
     tools.push({
       name: "propose_maintenance_ticket",
@@ -235,6 +295,7 @@ How to work:
 - Bookings: before changing, cancelling or linking a booking, call find_bookings and use its B reference. If several bookings fit, ask which.
 - Dates: today's date is in the message. A day without a month means the nearest such date that makes sense for the request: for a new stay, the next one from today. Check-out is the day the guest leaves ("23 to 26" is 3 nights).
 - Money is AED. Never invent a price, a name or a date the message does not give; leave optional fields null. If something the tool needs is missing, ask for it instead of proposing.
+- Moving a stay to another unit, blocking dates, early check-in or late check-out, and guest requests each have their own tool.
 - One proposal per action. A message with several actions gets several proposals.
 - Write titles and descriptions in English. Reply to staff in the language they wrote in, briefly. When you propose, add at most one short sentence; the card shows the details.
 
@@ -275,6 +336,9 @@ type BookingRow = {
   extra_fees_aed?: number | null;
   tourism_dirham_aed?: number | null;
   channel_commission_aed?: number | null;
+  check_in_time: string | null;
+  check_out_time: string | null;
+  special_requests: string | null;
   guests: { full_name: string } | null;
 };
 
@@ -287,7 +351,7 @@ async function findBookings(
   const supabase = await createClient();
   const guest = input.guest_name?.replace(/[%_\\]/g, "").trim();
   const base =
-    "id, booking_number, unit_id, status, check_in, check_out, adults, children, infants, ical_uid" +
+    "id, booking_number, unit_id, status, check_in, check_out, check_in_time, check_out_time, special_requests, adults, children, infants, ical_uid" +
     (revenue ? ", nightly_rate_aed, cleaning_fee_aed, extra_fees_aed, tourism_dirham_aed, channel_commission_aed" : "");
   let query = supabase
     .from("bookings")
@@ -338,7 +402,12 @@ async function findBookings(
       };
       ctx.bookings.set(ref, booking);
       const rate = revenue && b.nightly_rate_aed ? `, AED ${b.nightly_rate_aed}/night` : "";
-      return `${ref}: ${b.booking_number}, ${unitLabel}, ${booking.guest ?? "no guest name"}, ${b.check_in} to ${b.check_out}, ${b.status}${rate}${booking.synced ? ", synced from Airbnb" : ""}`;
+      const times =
+        b.check_in_time || b.check_out_time
+          ? `, check-in ${b.check_in_time?.slice(0, 5) ?? "15:00"} / check-out ${b.check_out_time?.slice(0, 5) ?? "12:00"}`
+          : "";
+      const requests = b.special_requests ? `, requests: "${b.special_requests.replace(/\s+/g, " ").slice(0, 300)}"` : "";
+      return `${ref}: ${b.booking_number}, ${unitLabel}, ${booking.guest ?? "no guest name"}, ${b.check_in} to ${b.check_out}, ${b.status}${rate}${times}${requests}${booking.synced ? ", synced from Airbnb" : ""}`;
     })
     .join("\n");
 }

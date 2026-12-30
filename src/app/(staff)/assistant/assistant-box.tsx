@@ -11,6 +11,10 @@ import {
   cancelFields,
   incidentFields,
   articleFields,
+  blockFields,
+  moveFields,
+  requestsFields,
+  timesFields,
   newBookingFields,
   priceFields,
   refundFields,
@@ -21,7 +25,16 @@ import {
 import { INCIDENT_CATEGORY, MAINTENANCE_CATEGORY } from "@/lib/labels";
 import { Dictation } from "./dictation";
 import { askAssistant, recordAssistantOutcome, type AskResult } from "./actions";
-import { changeBookingStatus, createBooking, updateBookingPrice, updateBookingStay } from "../bookings/actions";
+import {
+  blockDates,
+  changeBookingStatus,
+  createBooking,
+  moveBooking,
+  updateBookingPrice,
+  updateBookingStay,
+  updateSpecialRequests,
+  updateStayTimes,
+} from "../bookings/actions";
 import { createTicket } from "../maintenance/actions";
 import { createRefund } from "../refunds/actions";
 import { createIncident } from "../incidents/actions";
@@ -42,6 +55,10 @@ const TITLES: Record<Proposal["kind"], string> = {
   refund: "New refund claim",
   incident: "Guest incident",
   website_article: "Website news article",
+  move_booking: "Move booking to another unit",
+  block_dates: "Block dates",
+  stay_times: "Check-in and check-out times",
+  special_requests: "Special requests",
 };
 
 const aed = (n: number) => `AED ${n.toLocaleString("en-AE", { maximumFractionDigits: 2 })}`;
@@ -103,6 +120,30 @@ function rows(p: Proposal): [string, React.ReactNode][] {
         ["Details", p.description],
         ...(p.chargeAed !== null ? ([["Charge", aed(p.chargeAed)]] as [string, string][]) : []),
       ];
+    case "move_booking":
+      return [
+        ["Booking", p.bookingLabel],
+        ["From", p.fromUnit],
+        ["To", p.unitLabel],
+      ];
+    case "block_dates":
+      return [
+        ["Unit", p.unitLabel],
+        ["Dates", `${formatDate(p.startDate)} → ${formatDate(p.endDate)} (free again)`],
+        ["Reason", words(p.reason)],
+        ...(p.note ? ([["Note", p.note]] as [string, string][]) : []),
+      ];
+    case "stay_times":
+      return [
+        ["Booking", p.bookingLabel],
+        ["Check-in", p.checkInTime ?? "15:00 (standard)"],
+        ["Check-out", p.checkOutTime ?? "12:00 (standard)"],
+      ];
+    case "special_requests":
+      return [
+        ["Booking", p.bookingLabel],
+        ["Requests", p.requests ?? "— (removed)"],
+      ];
     case "website_article":
       return [
         ["Headline", p.title],
@@ -154,6 +195,22 @@ async function confirm(p: Proposal): Promise<Done> {
       const r = await createIncident(form(incidentFields(p)));
       if (r.error || !r.id) return { ok: false, text: r.error ?? "The incident was not saved." };
       return { ok: true, text: "Incident reported. Add photos on the incident.", href: `/incidents/${r.id}` };
+    }
+    case "move_booking": {
+      const r = await moveBooking(p.bookingId, {}, form(moveFields(p)));
+      return { ok: !r.error, text: r.error ?? r.success ?? "Stay moved.", href: `/bookings/${p.bookingId}` };
+    }
+    case "block_dates": {
+      const r = await blockDates({}, form(blockFields(p)));
+      return { ok: !r.error, text: r.error ?? r.success ?? "Dates blocked.", href: `/units/${p.unitId}` };
+    }
+    case "stay_times": {
+      const r = await updateStayTimes(p.bookingId, {}, form(timesFields(p)));
+      return { ok: !r.error, text: r.error ?? r.success ?? "Times saved.", href: `/bookings/${p.bookingId}` };
+    }
+    case "special_requests": {
+      const r = await updateSpecialRequests(p.bookingId, {}, form(requestsFields(p)));
+      return { ok: !r.error, text: r.error ?? r.success ?? "Requests saved.", href: `/bookings/${p.bookingId}` };
     }
     case "website_article": {
       const r = await addArticle({}, form(articleFields(p)));
@@ -266,7 +323,7 @@ export function AssistantBox({ ready }: { ready: boolean }) {
               send();
             }
           }}
-          placeholder="Type or paste a message: a new booking, a date change, a cancellation, a repair, a refund claim, a guest incident or website news…"
+          placeholder="Type or paste a message: a new booking, a date change, a cancellation, a repair, a refund claim, a guest incident, moving a stay, blocking dates, check-in times, guest requests or website news…"
           rows={5}
           maxLength={4000}
           disabled={!ready}
