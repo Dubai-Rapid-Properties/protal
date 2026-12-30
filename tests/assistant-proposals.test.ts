@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  blockFields,
   cancelFields,
+  moveFields,
+  requestsFields,
+  timesFields,
   newBookingFields,
   priceFields,
   stayFields,
@@ -159,4 +163,42 @@ test("tickets need a category of their kind; refunds cannot be dated ahead", () 
   assert.ok("error" in toProposal("propose_refund_claim", refund, ctx()));
   assert.ok("proposal" in toProposal("propose_refund_claim", { ...refund, spent_on: "2026-12-19" }, ctx()));
   assert.ok("error" in toProposal("propose_refund_claim", { ...refund, spent_by: "Someone" }, ctx()));
+});
+
+const OTHER = "33333333-3333-4333-8333-333333333333";
+function ctx2(): ProposalContext {
+  const c = ctx();
+  c.units.set("U2", { id: OTHER, label: "Binghatti Apex · 1907", shortStay: true });
+  return c;
+}
+
+test("move a stay to another unit", () => {
+  const made = toProposal("propose_move_booking", { booking: "B1", unit: "U2" }, ctx2());
+  assert.ok("proposal" in made);
+  assert.equal(made.proposal.kind, "move_booking");
+  if (made.proposal.kind !== "move_booking") return;
+  assert.equal(made.proposal.unitId, OTHER);
+  assert.equal(made.proposal.fromUnit, "Seven Palm · 1134");
+  assert.deepEqual(moveFields(made.proposal), { unitId: OTHER });
+  assert.ok("error" in toProposal("propose_move_booking", { booking: "B1", unit: "U1" }, ctx2()));
+  assert.ok("error" in toProposal("propose_move_booking", { booking: "B9", unit: "U2" }, ctx2()));
+});
+
+test("block dates: the end must be after the start", () => {
+  const ok = toProposal("propose_block_dates", { unit: "U1", reason: "owner_stay", start_date: "2027-01-05", end_date: "2027-01-10", note: null }, ctx());
+  assert.ok("proposal" in ok && ok.proposal.kind === "block_dates");
+  if ("proposal" in ok && ok.proposal.kind === "block_dates") {
+    assert.deepEqual(blockFields(ok.proposal), { unitId: UNIT, reason: "owner_stay", startDate: "2027-01-05", endDate: "2027-01-10", note: "" });
+  }
+  assert.ok("error" in toProposal("propose_block_dates", { unit: "U1", reason: "blocked", start_date: "2027-01-10", end_date: "2027-01-05", note: null }, ctx()));
+});
+
+test("stay times and special requests", () => {
+  const t = toProposal("propose_stay_times", { booking: "B1", check_in_time: "11:00", check_out_time: null }, ctx());
+  assert.ok("proposal" in t && t.proposal.kind === "stay_times");
+  if ("proposal" in t && t.proposal.kind === "stay_times") assert.deepEqual(timesFields(t.proposal), { checkInTime: "11:00", checkOutTime: "" });
+  assert.ok("error" in toProposal("propose_stay_times", { booking: "B1", check_in_time: "25:00", check_out_time: null }, ctx()));
+  const r = toProposal("propose_special_requests", { booking: "B1", requests: "A crib" }, ctx());
+  assert.ok("proposal" in r && r.proposal.kind === "special_requests");
+  if ("proposal" in r && r.proposal.kind === "special_requests") assert.deepEqual(requestsFields(r.proposal), { specialRequests: "A crib" });
 });

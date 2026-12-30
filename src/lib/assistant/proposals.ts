@@ -128,6 +128,36 @@ export type Proposal = Base &
         chargeAed: number | null;
       }
     | {
+        kind: "move_booking";
+        bookingId: string;
+        bookingLabel: string;
+        fromUnit: string;
+        unitId: string;
+        unitLabel: string;
+      }
+    | {
+        kind: "block_dates";
+        unitId: string;
+        unitLabel: string;
+        reason: "owner_stay" | "maintenance" | "blocked";
+        startDate: string;
+        endDate: string;
+        note: string | null;
+      }
+    | {
+        kind: "stay_times";
+        bookingId: string;
+        bookingLabel: string;
+        checkInTime: string | null;
+        checkOutTime: string | null;
+      }
+    | {
+        kind: "special_requests";
+        bookingId: string;
+        bookingLabel: string;
+        requests: string | null;
+      }
+    | {
         kind: "website_article";
         title: string;
         excerpt: string;
@@ -194,6 +224,26 @@ const inputs = {
     category: z.enum(INCIDENT_CATEGORIES as [string, ...string[]]),
     description: text(4000).min(3),
     charge_aed: amount.nullable(),
+  }),
+  propose_move_booking: z.object({
+    booking: z.string(),
+    unit: z.string(),
+  }),
+  propose_block_dates: z.object({
+    unit: z.string(),
+    reason: z.enum(["owner_stay", "maintenance", "blocked"]),
+    start_date: day,
+    end_date: day,
+    note: text(300).nullable(),
+  }),
+  propose_stay_times: z.object({
+    booking: z.string(),
+    check_in_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+    check_out_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+  }),
+  propose_special_requests: z.object({
+    booking: z.string(),
+    requests: text(1000).nullable(),
   }),
   propose_website_article: z.object({
     title: text(200).min(5),
@@ -400,6 +450,62 @@ export function toProposal(
       };
     }
 
+    case "propose_move_booking": {
+      const v = inputs.propose_move_booking.parse(raw);
+      const b = booking(v.booking);
+      if (!b) return { error: `Unknown booking ${v.booking}. Find it with find_bookings first.` };
+      const u = unit(v.unit);
+      if (!u) return { error: `Unknown unit ${v.unit}. Use a reference from the unit list.` };
+      if (u.id === b.unitId) return { error: `${b.number} is already at ${u.label}.` };
+      if (b.status === "cancelled" || b.status === "no_show") return { error: `${b.number} is ${b.status.replace("_", " ")}.` };
+      const warnings: string[] = [];
+      if (!u.shortStay) warnings.push(`${u.label} is not set up for short stays.`);
+      if (b.synced) warnings.push(`${b.number} stays on ${b.unitLabel}'s Airbnb listing; that calendar's sync skips it from now on.`);
+      return {
+        proposal: { kind: "move_booking", bookingId: b.id, bookingLabel: label(b), fromUnit: b.unitLabel, unitId: u.id, unitLabel: u.label, warnings },
+      };
+    }
+
+    case "propose_block_dates": {
+      const v = inputs.propose_block_dates.parse(raw);
+      const u = unit(v.unit);
+      if (!u) return { error: `Unknown unit ${v.unit}. Use a reference from the unit list.` };
+      if (!realDay(v.start_date) || !realDay(v.end_date)) return { error: "Use real calendar dates." };
+      if (v.end_date <= v.start_date) return { error: "The end date must be after the start date." };
+      const warnings: string[] = [];
+      if (v.start_date < ctx.today) warnings.push("The block starts in the past.");
+      return {
+        proposal: {
+          kind: "block_dates",
+          unitId: u.id,
+          unitLabel: u.label,
+          reason: v.reason,
+          startDate: v.start_date,
+          endDate: v.end_date,
+          note: v.note || null,
+          warnings,
+        },
+      };
+    }
+
+    case "propose_stay_times": {
+      const v = inputs.propose_stay_times.parse(raw);
+      const b = booking(v.booking);
+      if (!b) return { error: `Unknown booking ${v.booking}. Find it with find_bookings first.` };
+      return {
+        proposal: { kind: "stay_times", bookingId: b.id, bookingLabel: label(b), checkInTime: v.check_in_time, checkOutTime: v.check_out_time, warnings: [] },
+      };
+    }
+
+    case "propose_special_requests": {
+      const v = inputs.propose_special_requests.parse(raw);
+      const b = booking(v.booking);
+      if (!b) return { error: `Unknown booking ${v.booking}. Find it with find_bookings first.` };
+      return {
+        proposal: { kind: "special_requests", bookingId: b.id, bookingLabel: label(b), requests: v.requests || null, warnings: [] },
+      };
+    }
+
     case "propose_website_article": {
       const v = inputs.propose_website_article.parse(raw);
       return {
@@ -495,3 +601,20 @@ export function incidentFields(p: Extract<Proposal, { kind: "incident" }>): Reco
 export function articleFields(p: Extract<Proposal, { kind: "website_article" }>): Record<string, string> {
   return { title: p.title, excerpt: p.excerpt, body: p.body, category: p.category ?? "", image: "", date: "" };
 }
+
+export function moveFields(p: Extract<Proposal, { kind: "move_booking" }>): Record<string, string> {
+  return { unitId: p.unitId };
+}
+
+export function blockFields(p: Extract<Proposal, { kind: "block_dates" }>): Record<string, string> {
+  return { unitId: p.unitId, reason: p.reason, startDate: p.startDate, endDate: p.endDate, note: p.note ?? "" };
+}
+
+export function timesFields(p: Extract<Proposal, { kind: "stay_times" }>): Record<string, string> {
+  return { checkInTime: p.checkInTime ?? "", checkOutTime: p.checkOutTime ?? "" };
+}
+
+export function requestsFields(p: Extract<Proposal, { kind: "special_requests" }>): Record<string, string> {
+  return { specialRequests: p.requests ?? "" };
+}
+
